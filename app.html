@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Espaço</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0F172A">
+</head>
+<body>
+  <nav class="top-nav">
+    <div class="nav-brand" style="cursor:pointer" title="">
+      <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="2"/>
+        <path d="M32 12v40M20 32h24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span id="navUsername">Carregando...</span>
+    </div>
+    <div class="nav-actions">
+      <button id="navThemeToggle" class="icon-btn" title="Alternar tema">🌙</button>
+      <button id="navNotifications" class="icon-btn" title="Notificações">
+        <span class="notification-badge" style="display:none;">0</span>🔔
+      </button>
+      <button id="navSettings" class="icon-btn" title="Personalizar">⚙️</button>
+      <button id="navLogout" class="icon-btn" title="Sair">🚪</button>
+    </div>
+  </nav>
+
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="sidebar-menu">
+        <a href="#" data-view="my-space" class="menu-item active">
+          <span class="icon">📔</span><span>Meu Diário</span>
+        </a>
+        <a href="#" data-view="feed" class="menu-item">
+          <span class="icon">🌟</span><span>6º Espaço</span>
+        </a>
+        <a href="#" data-view="chat" class="menu-item" id="chatMenuItem">
+          <span class="icon">💬</span>
+          <span id="chatMenuLabel">Chat</span>
+          <span class="unread-badge" style="display:none;">0</span>
+        </a>
+        <a href="#" data-view="birthdays" class="menu-item">
+          <span class="icon">🎂</span><span>Aniversários</span>
+        </a>
+        <a href="#" data-view="timecapsule" class="menu-item">
+          <span class="icon">⏳</span><span>Cápsula do Tempo</span>
+        </a>
+        <!-- Painel do pai: acessível só pelo toque secreto no logo (3x) -->
+        <div id="adminMenu" style="display:none;">
+          <a href="#" data-view="admin" class="menu-item">
+            <span class="icon">⚙️</span><span>Configurações</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+
+      <!-- Meu Diário -->
+      <div id="mySpaceView" class="view active">
+        <header class="view-header">
+          <h1>Meu Diário Privado</h1>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;">
+            <div class="search-wrap">
+              <input type="text" id="diarySearch" placeholder="🔍 Buscar..." class="search-input"
+                onkeydown="if(event.key==='Enter')searchDiary(this.value)">
+              <button class="btn-secondary" style="width:auto;padding:.5rem .9rem"
+                onclick="searchDiary(document.getElementById('diarySearch').value)">Buscar</button>
+            </div>
+            <button onclick="exportDiaryPDF()" class="btn-secondary" style="width:auto;padding:.6rem 1rem;font-size:.85rem">📄 Exportar PDF</button>
+            <button id="btnNewEntry" class="btn-primary" style="width:auto;">✏️ Nova Entrada</button>
+          </div>
+        </header>
+        <div id="myEntriesList" class="entries-grid"></div>
+      </div>
+
+      <!-- 6º Espaço -->
+      <div id="feedView" class="view">
+        <header class="view-header">
+          <h1>6º Espaço — Feed da Família</h1>
+          <button id="btnShareEntry" class="btn-primary" style="width:auto;">📤 Compartilhar</button>
+        </header>
+        <div id="feedList" class="entries-grid"></div>
+      </div>
+
+      <!-- Chat -->
+      <div id="chatView" class="view">
+        <div class="chat-layout">
+          <div class="chat-contacts-panel" id="chatContactsPanel" style="display:none;">
+            <div class="chat-contacts-header"><h2>Conversas</h2></div>
+            <div id="chatContactList" class="chat-contact-list"></div>
+          </div>
+          <div class="chat-messages-panel">
+            <header class="view-header" style="padding:1.5rem 1.5rem 0;">
+              <h1 id="chatTitle">Chat</h1>
+            </header>
+            <div class="chat-container">
+              <div id="chatMessages" class="chat-messages"></div>
+              <form id="chatForm" class="chat-input-form">
+                <input type="text" id="chatInput" placeholder="Escreva sua mensagem..." required autocomplete="off">
+                <button type="submit" class="btn-primary" style="width:auto;">Enviar</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aniversários -->
+      <div id="birthdaysView" class="view">
+        <header class="view-header">
+          <h1>🎂 Aniversários</h1>
+        </header>
+        <div class="birthdays-content"></div>
+      </div>
+
+      <!-- Cápsula do Tempo -->
+      <div id="timecapsuleView" class="view">
+        <header class="view-header">
+          <h1>⏳ Cápsula do Tempo</h1>
+        </header>
+        <div class="capsule-content"></div>
+      </div>
+
+      <!-- Painel Admin (acesso secreto) -->
+      <div id="adminView" class="view">
+        <header class="view-header">
+          <h1>⚙️ Configurações</h1>
+        </header>
+        <div class="admin-content">
+          <div class="admin-section">
+            <h2>Membros</h2>
+            <div id="familyMembersList"></div>
+          </div>
+          <div class="admin-section">
+            <h2>Todas as Entradas</h2>
+            <div id="allEntriesList"></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Modal: Nova/Editar Entrada -->
+  <div id="entryModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="entryModalTitle">Nova Entrada</h2>
+        <button class="modal-close">✕</button>
+      </div>
+      <form id="entryForm">
+        <div class="form-group">
+          <label for="entryContent">Conteúdo</label>
+          <textarea id="entryContent" rows="8" required placeholder="Escreva seus pensamentos..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>
+            <input type="checkbox" id="entryIsShared">
+            Compartilhar no 6º Espaço
+          </label>
+        </div>
+        <div class="form-group">
+          <label for="entryMedia">Adicionar Fotos/Vídeo (até 5)</label>
+          <input type="file" id="entryMedia" accept="image/*,video/*" multiple>
+          <div id="mediaPreview" class="media-preview-wrap"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelEntry">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Personalizar Tema -->
+  <div id="themeModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Personalizar Tema</h2>
+        <button class="modal-close">✕</button>
+      </div>
+      <div class="theme-customizer">
+        <div class="form-group">
+          <label for="primaryColor">Cor Principal</label>
+          <input type="color" id="primaryColor">
+        </div>
+        <div class="form-group">
+          <label for="bgColor">Cor de Fundo</label>
+          <input type="color" id="bgColor">
+        </div>
+        <div class="form-group">
+          <label for="textColor">Cor do Texto</label>
+          <input type="color" id="textColor">
+        </div>
+        <div class="form-group">
+          <label for="fontFamily">Fonte</label>
+          <select id="fontFamily">
+            <option value="Inter">Inter</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Courier New">Courier New</option>
+            <option value="Arial">Arial</option>
+            <option value="Verdana">Verdana</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnResetTheme">Resetar</button>
+          <button type="button" class="btn-primary" id="btnSaveTheme">Salvar Tema</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="supabase-client.js"></script>
+  <script src="theme.js"></script>
+  <script src="diary.js"></script>
+  <script src="feed.js"></script>
+  <script src="chat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

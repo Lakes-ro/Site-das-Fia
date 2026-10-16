@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "routes": [
+    { "src": "^/$", "dest": "/index.html" },
+    { "src": "^/app$", "dest": "/app.html" },
+    { "handle": "filesystem" }
+  ]
+}
