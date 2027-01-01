@@ -145,6 +145,8 @@ signupForm?.addEventListener('submit', async (e) => {
 
 if (location.hash === '#bloqueada') showMessage('Sua conta está bloqueada. Fale com o pai.', 'error');
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
 // ---- Guard ----
 
 (async () => {
