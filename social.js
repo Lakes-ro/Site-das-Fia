@@ -65,7 +65,6 @@ const loadStories = async () => {
   if (!bar) return;
   try {
     const user = await getUser();
-    const me   = await getProfile(user.id);
     const { data, error } = await supabaseClient
       .from('stories')
       .select('id, user_id, media_url, caption, created_at, profiles:user_id(full_name, username, avatar_url)')
@@ -85,21 +84,22 @@ const loadStories = async () => {
       (b.user_id === user.id) - (a.user_id === user.id) || unseen(b) - unseen(a));
 
     const mine = groups.get(user.id);
+    // Cada story aparece pela própria foto, em retrato
+    const cover = (g) => {
+      const url = sanitize(g.items[g.items.length - 1].media_url);
+      return _isVideoUrl(url) ? `<video src="${url}#t=0.1" preload="metadata" muted playsinline></video>`
+                              : `<img src="${url}" alt="">`;
+    };
     bar.innerHTML = `
-      <div class="story-item">
-        <div class="story-ring ${mine ? (unseen(mine) ? 'new' : 'seen') : ''}">
-          <button class="story-open" onclick="${mine ? `openStories('${user.id}')` : 'pickStory()'}"
-                  aria-label="${mine ? 'Ver seu story' : 'Criar story'}">${avatarHtml(me, 'story-avatar')}</button>
-          <button class="story-add" onclick="pickStory()" aria-label="Adicionar story">+</button>
-        </div>
+      <div class="story-item mine ${mine ? (unseen(mine) ? 'new' : '') : 'empty'}">
+        ${mine ? `<button class="story-open" onclick="openStories('${user.id}')" aria-label="Ver seu story">${cover(mine)}</button>` : ''}
+        <button class="story-add" onclick="pickStory()" aria-label="Adicionar story">${icon('plus')}</button>
         <span class="story-name">Seu story</span>
       </div>
       ${_storyGroups.filter(g => g.user_id !== user.id).map(g => `
-        <div class="story-item">
-          <div class="story-ring ${unseen(g) ? 'new' : 'seen'}">
-            <button class="story-open" onclick="openStories('${g.user_id}')"
-                    aria-label="Ver story de ${sanitize(g.profile?.full_name || '')}">${avatarHtml(g.profile, 'story-avatar')}</button>
-          </div>
+        <div class="story-item ${unseen(g) ? 'new' : ''}">
+          <button class="story-open" onclick="openStories('${g.user_id}')"
+                  aria-label="Ver story de ${sanitize(g.profile?.full_name || '')}">${cover(g)}</button>
           <span class="story-name">${sanitize((g.profile?.full_name || '').split(' ')[0])}</span>
         </div>`).join('')}`;
   } catch (error) {
@@ -179,8 +179,8 @@ const _showStory = () => {
         <strong>${sanitize(group.profile?.full_name || '')}</strong>
         <span>${_timeAgo(story.created_at)}</span>
         ${story.user_id === currentUser?.id
-          ? `<button onclick="deleteStory('${story.id}')" aria-label="Excluir story">🗑️</button>` : ''}
-        <button onclick="closeStories()" aria-label="Fechar">✕</button>
+          ? `<button onclick="deleteStory('${story.id}')" aria-label="Excluir story">${icon('trash-2')}</button>` : ''}
+        <button onclick="closeStories()" aria-label="Fechar">${icon('x')}</button>
       </div>
       ${_isVideoUrl(story.media_url)
         ? `<video class="story-media" src="${url}" autoplay playsinline></video>`
@@ -288,7 +288,7 @@ const loadProfileView = async () => {
           <p class="profile-stats"><strong>${(posts || []).length}</strong> publicações
             <strong>${withMedia.reduce((n, p) => n + p.media_urls.length, 0)}</strong> fotos e vídeos</p>
           ${isMe ? `
-            <button class="btn-secondary" id="btnAvatar" onclick="document.getElementById('avatarInput').click()">📷 Trocar foto</button>
+            <button class="btn-secondary" id="btnAvatar" onclick="document.getElementById('avatarInput').click()">Trocar foto</button>
             ${profile.avatar_url ? '<button class="btn-secondary" onclick="removeAvatar()">Remover foto</button>' : ''}` : ''}
         </div>
       </div>

@@ -48,14 +48,14 @@ loginForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const email    = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
-  if (!email || !password) { showMessage('❌ Preencha todos os campos.', 'error'); return; }
+  if (!email || !password) { showMessage('Preencha todos os campos.', 'error'); return; }
 
   setLoading(loginForm, true);
   try {
     const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) throw error;
     if (!data?.user) throw new Error('Falha na autenticação.');
-    showMessage('✅ Login realizado! Redirecionando...', 'success');
+    showMessage('Login realizado! Redirecionando...', 'success');
     setTimeout(() => { window.location.href = 'app.html'; }, 800);
   } catch (error) {
     const msgs = {
@@ -63,7 +63,7 @@ loginForm?.addEventListener('submit', async (e) => {
       'Email not confirmed':        'Confirme seu e-mail antes de entrar.',
       'Too many requests':          'Muitas tentativas. Aguarde alguns minutos.'
     };
-    showMessage(`❌ ${msgs[error.message] || error.message}`, 'error');
+    showMessage(`${msgs[error.message] || error.message}`, 'error');
     setLoading(loginForm, false);
   }
 });
@@ -78,13 +78,13 @@ signupForm?.addEventListener('submit', async (e) => {
   const password = document.getElementById('signupPassword').value;
 
   if (!fullName || !username || !email || !password) {
-    showMessage('❌ Preencha todos os campos.', 'error'); return;
+    showMessage('Preencha todos os campos.', 'error'); return;
   }
   if (password.length < 6) {
-    showMessage('❌ Senha: mínimo 6 caracteres.', 'error'); return;
+    showMessage('Senha: mínimo 6 caracteres.', 'error'); return;
   }
   if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-    showMessage('❌ Usuário: apenas letras, números e _.', 'error'); return;
+    showMessage('Usuário: apenas letras, números e _.', 'error'); return;
   }
 
   setLoading(signupForm, true);
@@ -104,8 +104,8 @@ signupForm?.addEventListener('submit', async (e) => {
     const needsConfirmation = !data?.session;
     showMessage(
       needsConfirmation
-        ? '✅ Conta criada! Abra o link que enviamos para o seu e-mail (veja também o spam) e depois faça login.'
-        : '✅ Conta criada! Você já pode fazer login.',
+        ? 'Conta criada! Abra o link que enviamos para o seu e-mail (veja também o spam) e depois faça login.'
+        : 'Conta criada! Você já pode fazer login.',
       'success'
     );
     setTimeout(() => {
@@ -124,7 +124,7 @@ signupForm?.addEventListener('submit', async (e) => {
       'User already registered':                    'Este e-mail já está cadastrado.',
       'Password should be at least 6 characters':  'Senha muito curta (mínimo 6 caracteres).'
     };
-    showMessage(`❌ ${msgs[error.message] || error.message}`, 'error');
+    showMessage(`${msgs[error.message] || error.message}`, 'error');
     setLoading(signupForm, false);
   }
 });

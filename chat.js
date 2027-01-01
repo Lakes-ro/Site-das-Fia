@@ -71,7 +71,7 @@ const renderContactList = async (daughters, currentUserId) => {
   let html = '';
 
   // Seção: conversas diretas com o pai
-  html += `<div class="contact-section-label">💬 Chat com Filhas</div>`;
+  html += `<div class="contact-section-label">Chat com as filhas</div>`;
   html += daughters.map(contact => {
     const unread   = unreadMap[contact.id] || 0;
     const isActive = !chatIsPaiObserver && contact.id === chatWithUserId;
@@ -90,7 +90,7 @@ const renderContactList = async (daughters, currentUserId) => {
 
   // Seção: conversas entre filhas (modo observador)
   if (convs?.length) {
-    html += `<div class="contact-section-label" style="margin-top:1rem;">👁️ Entre Filhas</div>`;
+    html += `<div class="contact-section-label" style="margin-top:1rem;">Entre elas</div>`;
     html += convs.map(conv => {
       const nameA    = sanitize(conv.profiles_a?.full_name || '?');
       const nameB    = sanitize(conv.profiles_b?.full_name || '?');
@@ -171,7 +171,7 @@ const _loadConversationMessages = async (convId, label) => {
   const chatForm     = document.getElementById('chatForm');
   if (!chatMessages) return;
 
-  if (chatTitle) chatTitle.textContent = `👁️ ${label}`;
+  if (chatTitle) chatTitle.textContent = label;
   if (chatForm)  chatForm.style.display = 'none'; // pai não escreve aqui
   chatMessages.innerHTML = '<div class="loading">Carregando conversa...</div>';
 
@@ -240,7 +240,7 @@ const loadChat = async (otherUserId) => {
     if (!messages?.length) {
       chatMessages.innerHTML = `
         <div class="empty-state">
-          <p>Nenhuma mensagem ainda.<br>Comece a conversa! 💬</p>
+          <p>Nenhuma mensagem ainda.<br>Escreva a primeira.</p>
         </div>`;
     } else {
       chatMessages.innerHTML = messages.map(m => createMessageBubble(m, user.id)).join('');
@@ -292,7 +292,7 @@ const _getOrCreateConversation = async (userIdA, userIdB) => {
   return created.id;
 };
 
-const SISTER_CHAT_NOTICE = '👨 O pai também pode ler as conversas entre irmãs.';
+const SISTER_CHAT_NOTICE = 'O pai também pode ler as conversas entre irmãs.';
 
 const _setChatNotice = (text) => {
   const el = document.getElementById('chatNotice');
@@ -365,7 +365,7 @@ const loadSisterChat = async (otherUserId) => {
     if (!messages?.length) {
       chatMessages.innerHTML = `
         <div class="empty-state">
-          <p>Nenhuma mensagem ainda.<br>Comece a conversa! 💬</p>
+          <p>Nenhuma mensagem ainda.<br>Escreva a primeira.</p>
         </div>`;
     } else {
       chatMessages.innerHTML = messages.map(m => createMessageBubble(m, user.id)).join('');
@@ -464,7 +464,7 @@ const subscribeToChatMessages = (userId) => {
             if (chatIsPaiObserver) {
               // Pai recarrega a conversa observada
               const chatTitle = document.getElementById('chatTitle');
-              await _loadConversationMessages(msg.conversation_id, chatTitle?.textContent?.replace('👁️ ','') || '');
+              await _loadConversationMessages(msg.conversation_id, chatTitle?.textContent || '');
             } else if (msg.to_user_id === userId || msg.from_user_id === userId) {
               loadSisterChat(chatWithUserId);
             }
@@ -561,7 +561,7 @@ const loadChatSelector = async () => {
       if (allContacts.length > 1 && contactsPanel) {
         contactsPanel.style.display = 'flex';
 
-        let html = `<div class="contact-section-label">👨 Pai</div>`;
+        let html = `<div class="contact-section-label">Pai</div>`;
         if (pai) {
           html += `
             <div class="chat-contact active" data-user-id="${pai.id}" onclick="selectFilhaContact('${pai.id}','pai')">
@@ -574,7 +574,7 @@ const loadChatSelector = async () => {
         }
 
         if (sisters?.length) {
-          html += `<div class="contact-section-label" style="margin-top:1rem;">👧 Irmãs</div>`;
+          html += `<div class="contact-section-label" style="margin-top:1rem;">Irmãs</div>`;
           html += sisters.map(s => {
             return `
               <div class="chat-contact" data-user-id="${s.id}" onclick="selectFilhaContact('${s.id}','filha')">

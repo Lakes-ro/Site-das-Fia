@@ -67,7 +67,8 @@ const initApp = async () => {
     document.getElementById('navUsername').textContent =
       currentProfile.username || currentProfile.full_name || 'Usuário';
 
-    await loadUserTheme(user.id);
+    _initThemeToggle();           // primeiro o claro/escuro
+    await loadUserTheme(user.id); // depois as cores que a pessoa escolheu
     setupMenu();
     _initSecretAccess();
 
@@ -77,9 +78,6 @@ const initApp = async () => {
     subscribeToChatMessages(user.id);
     await updateUnreadCount();
     await initSocial(user.id);
-
-    // Toggle dark/light mode
-    _initThemeToggle();
 
     console.log(`✅ App | ${currentProfile.username} | ${currentProfile.role}`);
   } catch (error) {
@@ -119,18 +117,25 @@ const _initThemeToggle = () => {
   const btn = document.getElementById('navThemeToggle');
   if (!btn) return;
 
-  // Lê preferência salva
-  const saved = localStorage.getItem('colorScheme') || 'dark';
-  _applyColorScheme(saved);
-  btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+  const render = (scheme) => {
+    _applyColorScheme(scheme);
+    btn.innerHTML = `<span class="icon">${icon(scheme === 'dark' ? 'sun' : 'moon')}</span>
+      <span>${scheme === 'dark' ? 'Modo claro' : 'Modo escuro'}</span>`;
+  };
+  render(getColorScheme());
 
   btn.addEventListener('click', () => {
-    const current = localStorage.getItem('colorScheme') || 'dark';
-    const next    = current === 'dark' ? 'light' : 'dark';
-    localStorage.setItem('colorScheme', next);
-    _applyColorScheme(next);
-    btn.textContent = next === 'dark' ? '☀️' : '🌙';
+    const next = getColorScheme() === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('colorScheme', next); } catch (_) {}
+    render(next);
   });
+};
+
+// Escolha salva; sem escolha, segue o aparelho
+const getColorScheme = () => {
+  let saved = null;
+  try { saved = localStorage.getItem('colorScheme'); } catch (_) {}
+  return saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 };
 
 // Paletas base — independentes do tema customizado (Chameleon Engine)
@@ -138,18 +143,18 @@ const _initThemeToggle = () => {
 // primary-color e font-family do usuário são preservados.
 const COLOR_SCHEMES = {
   dark: {
-    '--bg-color':       '#0F172A',
-    '--bg-secondary':   '#1E293B',
-    '--text-color':     '#F8FAFC',
-    '--text-secondary': '#94A3B8',
-    '--border-color':   '#334155',
+    '--bg-color':       '#1B1D20',
+    '--bg-secondary':   '#26292D',
+    '--text-color':     '#ECEDEE',
+    '--text-secondary': '#A3A9B0',
+    '--border-color':   '#383C42',
   },
   light: {
-    '--bg-color':       '#F1F5F9',
-    '--bg-secondary':   '#FFFFFF',
-    '--text-color':     '#0F172A',
-    '--text-secondary': '#64748B',
-    '--border-color':   '#E2E8F0',
+    '--bg-color':       '#FFFFFF',
+    '--bg-secondary':   '#F3F4F5',
+    '--text-color':     '#1C2024',
+    '--text-secondary': '#5F666E',
+    '--border-color':   '#DEE1E4',
   }
 };
 
@@ -163,11 +168,7 @@ const _applyColorScheme = (scheme) => {
   });
 
   // Atributo para fallback CSS e debugging
-  if (scheme === 'light') {
-    root.setAttribute('data-scheme', 'light');
-  } else {
-    root.removeAttribute('data-scheme');
-  }
+  root.setAttribute('data-scheme', scheme);
 };
 
 // ============================================
@@ -195,6 +196,7 @@ const _toggleSidebar = (open) => {
   document.querySelector('.sidebar')?.classList.toggle('active', open);
   document.querySelector('.sidebar-backdrop')?.classList.toggle('active', open);
 };
+document.getElementById('navSettings')?.addEventListener('click', () => _toggleSidebar(false));
 document.getElementById('navMenu')?.addEventListener('click', () => _toggleSidebar(true));
 document.querySelector('.sidebar-backdrop')?.addEventListener('click', () => _toggleSidebar(false));
 
@@ -291,14 +293,14 @@ const loadBirthdays = async () => {
               const isProx = proximosIds.has(b.id);
               return `
                 <div class="birthday-item ${isBday ? 'today' : ''} ${isProx && !isBday ? 'soon' : ''}">
-                  <div class="birthday-avatar">🎂</div>
+                  <div class="birthday-avatar">${icon('cake')}</div>
                   <div class="birthday-info">
                     <div class="birthday-name">${sanitize(b.name)}</div>
                     <div class="birthday-date">${String(b.day).padStart(2,'0')}/${String(b.month).padStart(2,'0')}</div>
                   </div>
-                  ${isBday ? '<span class="birthday-tag today-tag">🎉 Hoje!</span>' : ''}
+                  ${isBday ? '<span class="birthday-tag today-tag">Hoje</span>' : ''}
                   ${isProx && !isBday ? '<span class="birthday-tag soon-tag">Em breve</span>' : ''}
-                  <button class="birthday-delete" onclick="deleteBirthday('${b.id}')">🗑️</button>
+                  <button class="birthday-delete" onclick="deleteBirthday('${b.id}')" aria-label="Excluir">${icon('trash-2')}</button>
                 </div>`;
             }).join('')}
       </div>
@@ -369,7 +371,7 @@ const loadTimeCapsules = async () => {
     content.innerHTML = `
       ${unlocked.length ? `
         <div class="capsule-section">
-          <h3>🔓 Prontas para Abrir</h3>
+          <h3>Prontas para abrir</h3>
           ${unlocked.map(c => `
             <div class="capsule-card unlocked">
               <div class="capsule-date">Criada para: ${new Date(c.reveal_date + 'T12:00:00').toLocaleDateString('pt-BR')}</div>
@@ -380,22 +382,22 @@ const loadTimeCapsules = async () => {
         </div>` : ''}
 
       <div class="capsule-section">
-        <h3>🔒 Lacradas</h3>
+        <h3>Lacradas</h3>
         ${locked.length
           ? locked.map(c => `
             <div class="capsule-card locked">
-              <div class="capsule-icon">🔒</div>
+              <div class="capsule-icon">${icon('lock')}</div>
               <div class="capsule-info">
                 <div class="capsule-label">Mensagem lacrada</div>
                 <div class="capsule-date">Abre em: ${new Date(c.reveal_date + 'T12:00:00').toLocaleDateString('pt-BR')}</div>
               </div>
-              <button class="capsule-delete" onclick="deleteCapsule('${c.id}')">🗑️</button>
+              <button class="capsule-delete" onclick="deleteCapsule('${c.id}')" aria-label="Excluir">${icon('trash-2')}</button>
             </div>`).join('')
           : '<div class="empty-state" style="padding:1rem 0"><p>Nenhuma cápsula lacrada.</p></div>'}
       </div>
 
       <div class="capsule-form">
-        <h3>✍️ Criar Nova Cápsula</h3>
+        <h3>Criar nova cápsula</h3>
         <div class="form-group">
           <label>Mensagem (só você lerá, na data que escolher)</label>
           <textarea id="capsuleContent" rows="4" placeholder="Querida eu do futuro..."></textarea>
@@ -404,7 +406,7 @@ const loadTimeCapsules = async () => {
           <label>Revelar em:</label>
           <input type="date" id="capsuleDate" min="${hoje}">
         </div>
-        <button class="btn-primary" style="width:auto;padding:.7rem 1.5rem" onclick="saveCapsule()">Lacrar 🔒</button>
+        <button class="btn-primary" style="width:auto;padding:.7rem 1.5rem" onclick="saveCapsule()">Lacrar</button>
       </div>`;
   } catch (error) {
     content.innerHTML = `<div class="error-message">Erro: ${error.message}</div>`;
@@ -473,7 +475,7 @@ const loadAdminPanel = async () => {
               <div class="member-name">${sanitize(m.full_name || '—')}</div>
               <div class="member-username">@${sanitize(m.username || '—')}</div>
             </div>
-            <span class="member-role">${m.role === 'pai' ? '👑' : '👧'}</span>
+            <span class="member-role">${m.role === 'pai' ? 'Pai' : 'Filha'}</span>
           </div>`;
       }).join('')}`;
 

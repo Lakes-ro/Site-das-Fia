@@ -12,7 +12,7 @@ let editingHasMedia = false;
 // ============================================
 
 const FRASES_MOTIVACIONAIS = [
-  "Você é mais forte do que imagina. 💜",
+  "Você é mais forte do que imagina.",
   "Cada dia é uma página nova da sua história.",
   "Seu futuro está sendo escrito agora, palavra por palavra.",
   "A coragem não é ausência de medo, é agir apesar dela.",
@@ -147,19 +147,19 @@ const createEntryCard = (entry, showActions = true) => {
   const safeName     = sanitize(entry.profiles?.full_name || 'Anônimo');
 
   const badge = entry.is_shared
-    ? `<span class="entry-badge shared">🌟 No feed</span>`
-    : `<span class="entry-badge private">🔒 Privado</span>`;
+    ? `<span class="entry-badge shared">No feed</span>`
+    : `<span class="entry-badge private">Privado</span>`;
 
   const actionsHtml = showActions ? `
     <div class="entry-actions">
-      <button onclick="editEntry('${entry.id}')">✏️ Editar</button>
-      <button onclick="deleteEntry('${entry.id}')" class="btn-danger">🗑️ Excluir</button>
+      <button onclick="editEntry('${entry.id}')">Editar</button>
+      <button onclick="deleteEntry('${entry.id}')" class="btn-danger">Excluir</button>
     </div>` : '';
 
   return `
     <div class="diary-entry" data-entry-id="${entry.id}">
       <div class="diary-entry-header">
-        <span class="diary-entry-time">🕐 ${time}</span>
+        <span class="diary-entry-time">${time}</span>
         ${badge}
       </div>
       <div class="entry-content">${safeContent}</div>
@@ -173,8 +173,8 @@ const renderFrasesDoDia = () => {
   // Frases são hardcoded no código — não vêm do banco, não precisam de sanitize
   return `
     <div class="frases-do-dia">
-      <div class="frase frase-motiv"><span class="frase-icon">✨</span><span>${motiv}</span></div>
-      <div class="frase frase-desmot"><span class="frase-icon">😅</span><span>${desmot}</span></div>
+      <div class="frase frase-motiv"><span>${motiv}</span></div>
+      <div class="frase frase-desmot"><span>${desmot}</span></div>
     </div>`;
 };
 
@@ -222,14 +222,14 @@ const _checkMemories = async (container, userId) => {
     const banner = document.createElement('div');
     banner.className = 'memory-banner';
     banner.innerHTML = `
-      <div class="memory-banner-icon">🕰️</div>
+      <div class="memory-banner-icon">${icon('hourglass')}</div>
       <div class="memory-banner-body">
         <div class="memory-banner-title">
           Há ${anosAtras} ano${anosAtras > 1 ? 's' : ''}, você escreveu:
         </div>
         <div class="memory-banner-text">"${preview}"</div>
       </div>
-      <button class="memory-banner-close" onclick="this.parentElement.remove()" title="Fechar">✕</button>`;
+      <button class="memory-banner-close" onclick="this.parentElement.remove()" title="Fechar">${icon('x')}</button>`;
 
     // FIX #2: container já está no DOM com conteúdo renderizado
     // prepend funciona imediatamente sem race condition
@@ -265,10 +265,10 @@ const loadMyEntries = async () => {
     if (!entries?.length) {
       container.innerHTML = `
         <div class="diary-day-block today-block">
-          <div class="diary-day-label">📅 Hoje</div>
+          <div class="diary-day-label">Hoje</div>
           ${renderFrasesDoDia()}
           <div class="empty-state" style="padding:1.5rem 0">
-            <p>Nenhuma anotação ainda. Comece a escrever! ✍️</p>
+            <p>Nenhuma anotação ainda. Comece a escrever.</p>
           </div>
         </div>`;
       // Sem entradas = sem memórias possíveis, não chama _checkMemories
@@ -289,7 +289,7 @@ const loadMyEntries = async () => {
     if (!grupos[hoje]) {
       html += `
         <div class="diary-day-block today-block">
-          <div class="diary-day-label">📅 Hoje</div>
+          <div class="diary-day-label">Hoje</div>
           ${renderFrasesDoDia()}
           <div class="empty-state" style="padding:.75rem 0">
             <p style="color:var(--text-secondary);font-size:.93rem">
@@ -304,7 +304,7 @@ const loadMyEntries = async () => {
       const label  = formatarDia(grupos[key][0].created_at);
       html += `
         <div class="diary-day-block ${isHoje ? 'today-block' : ''}">
-          <div class="diary-day-label">📅 ${label}</div>
+          <div class="diary-day-label">${label}</div>
           ${isHoje ? renderFrasesDoDia() : ''}
           <div class="diary-entries-list">
             ${grupos[key].map(e => createEntryCard(e, true)).join('')}

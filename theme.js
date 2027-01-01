@@ -2,12 +2,21 @@
 // THE CHAMELEON ENGINE — SISTEMA DE TEMAS
 // ============================================
 
-let currentTheme = {
-  primary_color: '#8B5CF6',
-  bg_color:      '#0F172A',
-  text_color:    '#F8FAFC',
-  font_family:   'Inter'
+// Tema vazio, ou o roxo antigo que vinha gravado em toda conta = visual padrão
+const _isDefaultTheme = (t) => !t?.primary_color ||
+  (t.primary_color.toLowerCase() === '#8b5cf6' && t.bg_color?.toLowerCase() === '#0f172a' &&
+   (!t.font_family || t.font_family === 'Inter'));
+
+let _themeIsDefault = true;
+
+// Cores em uso agora, no formato que o seletor de cor aceita (#rrggbb)
+const _currentColors = () => {
+  const css = getComputedStyle(document.documentElement);
+  const v   = (name) => css.getPropertyValue(name).trim();
+  return { primary_color: v('--primary-color'), bg_color: v('--bg-color'), text_color: v('--text-color') };
 };
+
+let currentFont = 'Inter';
 
 let _themeUserId = null;
 
@@ -16,7 +25,9 @@ const applyTheme = (theme) => {
   root.style.setProperty('--primary-color', theme.primary_color);
   root.style.setProperty('--bg-color',      theme.bg_color);
   root.style.setProperty('--text-color',    theme.text_color);
-  root.style.setProperty('--font-family',   theme.font_family + ', sans-serif');
+  // 'Inter' é o valor gravado para a fonte padrão do site
+  if (!theme.font_family || theme.font_family === 'Inter') root.style.removeProperty('--font-family');
+  else root.style.setProperty('--font-family', `'${theme.font_family}', sans-serif`);
 
   const rgb = hexToRgb(theme.bg_color);
   if (rgb) {
@@ -26,7 +37,15 @@ const applyTheme = (theme) => {
       `rgb(${clamp(rgb.r+20)},${clamp(rgb.g+20)},${clamp(rgb.b+20)})`
     );
   }
-  currentTheme = { ...theme };
+  currentFont     = theme.font_family || 'Inter';
+  _themeIsDefault = false;
+};
+
+const applyDefaultTheme = () => {
+  ['--primary-color', '--font-family'].forEach(p => document.documentElement.style.removeProperty(p));
+  _applyColorScheme(getColorScheme());
+  currentFont     = 'Inter';
+  _themeIsDefault = true;
 };
 
 const hexToRgb = (hex) => {
@@ -38,7 +57,7 @@ const loadUserTheme = async (userId) => {
   try {
     _themeUserId = userId;
     const profile = await getProfile(userId);
-    if (profile?.theme_settings) applyTheme(profile.theme_settings);
+    if (!_isDefaultTheme(profile?.theme_settings)) applyTheme(profile.theme_settings);
   } catch (error) {
     console.error('Erro ao carregar tema:', error);
   }
@@ -53,7 +72,7 @@ const saveTheme = async (theme) => {
   if (error) throw error;
   // Invalida cache para que getProfile retorne tema atualizado
   if (typeof invalidateProfile === 'function') invalidateProfile(_themeUserId);
-  applyTheme(theme);
+  if (!_isDefaultTheme(theme)) applyTheme(theme);
 };
 
 // ---- UI do Modal ----
@@ -66,12 +85,17 @@ const fontFamilySelect  = document.getElementById('fontFamily');
 const btnSaveTheme      = document.getElementById('btnSaveTheme');
 const btnResetTheme     = document.getElementById('btnResetTheme');
 
+const _fillThemeInputs = () => {
+  const c = _currentColors();
+  primaryColorInput.value = c.primary_color;
+  bgColorInput.value      = c.bg_color;
+  textColorInput.value    = c.text_color;
+  fontFamilySelect.value  = currentFont;
+};
+
 navSettings?.addEventListener('click', () => {
   if (!themeModal) return;
-  primaryColorInput.value = currentTheme.primary_color;
-  bgColorInput.value      = currentTheme.bg_color;
-  textColorInput.value    = currentTheme.text_color;
-  fontFamilySelect.value  = currentTheme.font_family;
+  _fillThemeInputs();
   themeModal.classList.add('active');
 });
 
@@ -91,7 +115,7 @@ themeModal?.querySelectorAll('.modal-close').forEach(btn => {
 });
 
 btnSaveTheme?.addEventListener('click', async () => {
-  const newTheme = {
+  const newTheme = _themeIsDefault ? {} : {
     primary_color: primaryColorInput.value,
     bg_color:      bgColorInput.value,
     text_color:    textColorInput.value,
@@ -100,24 +124,20 @@ btnSaveTheme?.addEventListener('click', async () => {
   try {
     await saveTheme(newTheme);
     // Feedback visual sem alert()
-    btnSaveTheme.textContent = '✅ Salvo!';
+    btnSaveTheme.textContent = 'Salvo';
     setTimeout(() => {
       btnSaveTheme.textContent = 'Salvar Tema';
       themeModal.classList.remove('active');
     }, 1200);
   } catch (error) {
-    btnSaveTheme.textContent = '❌ Erro';
+    btnSaveTheme.textContent = 'Erro ao salvar';
     setTimeout(() => { btnSaveTheme.textContent = 'Salvar Tema'; }, 2000);
   }
 });
 
 btnResetTheme?.addEventListener('click', () => {
-  const def = { primary_color:'#8B5CF6', bg_color:'#0F172A', text_color:'#F8FAFC', font_family:'Inter' };
-  primaryColorInput.value = def.primary_color;
-  bgColorInput.value      = def.bg_color;
-  textColorInput.value    = def.text_color;
-  fontFamilySelect.value  = def.font_family;
-  applyTheme(def);
+  applyDefaultTheme();
+  _fillThemeInputs();
 });
 
 window.loadUserTheme = loadUserTheme;

@@ -9,6 +9,10 @@ let _currentProfile  = null;
 
 const EMOJIS = ['❤️','😂','😮','😢','🔥','👏'];
 
+// Coração de linha sem reação, cheio quando curtiu; outros emojis aparecem como são
+const reactionIcon = (emoji) =>
+  !emoji || emoji === '❤️' ? `<span class="${emoji ? 'liked' : ''}">${icon('heart')}</span>` : sanitize(emoji);
+
 const _initFeedIdentity = async () => {
   const user    = await getUser();
   const profile = await getProfile(user.id); // em cache; muda quando a foto é trocada
@@ -64,7 +68,7 @@ const createFeedCard = (entry, reactions, comments, userEmoji) => {
             <span class="entry-date">${_timeAgo(entry.created_at)}</span>
           </span>
         </button>
-        ${isMine ? `<button class="post-delete" onclick="deleteEntry('${entry.id}')" aria-label="Excluir publicação">🗑️</button>` : ''}
+        ${isMine ? `<button class="post-delete" onclick="deleteEntry('${entry.id}')" aria-label="Excluir publicação">${icon('trash-2')}</button>` : ''}
       </div>
 
       ${_renderMedia(entry)}
@@ -76,7 +80,7 @@ const createFeedCard = (entry, reactions, comments, userEmoji) => {
                   onclick="toggleReaction('${entry.id}','${sanitize(emoji)}')">${sanitize(emoji)} ${count}</span>`).join('')}
           <div class="emoji-picker-wrap">
             <button class="social-btn emoji-trigger" onclick="toggleEmojiPicker('${entry.id}')" aria-label="Reagir">
-              ${sanitize(userEmoji || '🤍')} ${totalReactions > 0 ? totalReactions : ''}
+              ${reactionIcon(userEmoji)} ${totalReactions > 0 ? totalReactions : ''}
             </button>
             <div class="emoji-picker" id="emoji-picker-${entry.id}" style="display:none;">
               ${EMOJIS.map(e => `
@@ -85,7 +89,7 @@ const createFeedCard = (entry, reactions, comments, userEmoji) => {
             </div>
           </div>
           <button class="social-btn comment-toggle-btn" onclick="toggleComments('${entry.id}')" aria-label="Comentários">
-            💬 <span>${commentCount > 0 ? commentCount : ''}</span>
+            ${icon('message-circle')} <span>${commentCount > 0 ? commentCount : ''}</span>
           </button>
         </div>
       </div>
@@ -129,7 +133,7 @@ const _renderComment = (c) => {
       ${canDelete
         ? `<button class="comment-delete"
                onclick="deleteComment('${c.id}','${c.entry_id}')"
-               title="Excluir">✕</button>`
+               title="Excluir">${icon('x')}</button>`
         : ''}
     </div>`;
 };
@@ -258,7 +262,7 @@ const _refreshCardReactions = async (entryId) => {
   (reactions || []).forEach(r => { emojiCounts[r.emoji] = (emojiCounts[r.emoji] || 0) + 1; });
 
   const trigger = card.querySelector('.emoji-trigger');
-  if (trigger) trigger.innerHTML = `${myReaction?.emoji || '🤍'} ${totalReactions > 0 ? totalReactions : ''}`;
+  if (trigger) trigger.innerHTML = `${reactionIcon(myReaction?.emoji)} ${totalReactions > 0 ? totalReactions : ''}`;
 
   const bar = card.querySelector('.reactions-bar');
   if (bar) {
@@ -353,7 +357,7 @@ window.openLightbox = (url) => {
       <div id="lightbox-backdrop"></div>
       <div id="lightbox-content">
         <img id="lightbox-img" src="" alt="Foto ampliada">
-        <button id="lightbox-close" title="Fechar (Esc)">✕</button>
+        <button id="lightbox-close" title="Fechar (Esc)">${icon('x')}</button>
       </div>`;
     document.body.appendChild(lb);
     document.getElementById('lightbox-backdrop').onclick = closeLightbox;
@@ -401,7 +405,7 @@ window.searchDiary = async (query) => {
            ${entries.length} resultado(s) para "${safeQuery}"
            <button onclick="loadMyEntries()"
              style="background:none;border:none;color:var(--primary-color);cursor:pointer;margin-left:.5rem">
-             ✕ Limpar
+             Limpar
            </button>
          </div>
          ${entries.map(e => createEntryCard(e, true)).join('')}`
@@ -422,7 +426,7 @@ window.searchDiary = async (query) => {
 
 window.exportDiaryPDF = async () => {
   const btn = document.querySelector('[onclick="exportDiaryPDF()"]');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Gerando...'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Gerando...'; }
 
   try {
     const user    = await getUser();
@@ -444,7 +448,7 @@ window.exportDiaryPDF = async () => {
             weekday:'long', day:'2-digit', month:'long',
             year:'numeric', hour:'2-digit', minute:'2-digit'
           })}
-          ${e.is_shared ? '<span class="badge"> · 🌟 Compartilhado</span>' : ''}
+          ${e.is_shared ? '<span class="badge"> (compartilhado)</span>' : ''}
         </div>
         <div class="entry-text">${sanitize(e.content)}</div>
       </div>`).join('');
@@ -454,15 +458,15 @@ window.exportDiaryPDF = async () => {
       <title>Diário de ${safeName}</title>
       <style>
         body { font-family: Georgia, serif; max-width: 700px; margin: 40px auto; color: #1a1a1a; line-height: 1.7; }
-        h1   { text-align: center; color: #8B5CF6; margin-bottom: .5rem; }
+        h1   { text-align: center; color: #1C2024; margin-bottom: .5rem; }
         .sub { text-align: center; color: #666; margin-bottom: 2rem; font-size: .9rem; }
         .entry { border-bottom: 1px solid #ddd; padding: 1.5rem 0; }
         .entry-date { font-size: .85rem; color: #666; margin-bottom: .5rem; }
         .entry-text { font-size: 1rem; white-space: pre-wrap; word-break: break-word; }
-        .badge { font-size: .75rem; color: #8B5CF6; }
+        .badge { font-size: .75rem; color: #1C2024; }
         @media print { body { margin: 20px; } }
       </style></head><body>
-      <h1>📔 Diário de ${safeName}</h1>
+      <h1>Diário de ${safeName}</h1>
       <div class="sub">Exportado em ${new Date().toLocaleDateString('pt-BR')}</div>
       ${entriesHtml}
       </body></html>`;
@@ -486,7 +490,7 @@ window.exportDiaryPDF = async () => {
   } catch (error) {
     alert('Erro ao exportar: ' + error.message);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '📄 Exportar PDF'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Exportar PDF'; }
   }
 };
 
