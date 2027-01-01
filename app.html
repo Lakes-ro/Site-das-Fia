@@ -14,7 +14,8 @@
   <nav class="top-nav">
     <button id="navMenu" class="icon-btn" title="Menu" aria-label="Menu"><i data-icon="menu"></i></button>
     <div class="nav-brand" style="cursor:pointer" title="">
-      <span id="navUsername">Carregando...</span>
+      <span class="brand-mark"><i data-icon="hourglass"></i></span>
+      <span class="brand-text"><strong>Cápsula do Tempo</strong><span id="navUsername">Carregando...</span></span>
     </div>
     <div class="nav-actions">
       <button id="navNotifications" class="icon-btn" title="Curtidas e comentários">
@@ -90,11 +91,16 @@
       <div id="feedView" class="view active">
         <header class="view-header">
           <h1>6º Espaço</h1>
-          <button id="btnShareEntry" class="btn-primary" style="width:auto;">Nova publicação</button>
         </header>
         <div id="storiesBar" class="stories-bar"></div>
         <input type="file" id="storyInput" accept="image/*,video/*" hidden>
+        <button id="btnShareEntry" class="composer" type="button">
+          <span id="composerAvatar"></span>
+          <span class="composer-text">O que você quer compartilhar?</span>
+          <span class="composer-photo"><i data-icon="camera"></i> Foto</span>
+        </button>
         <div id="feedList" class="entries-grid"></div>
+        <aside id="feedRail" class="feed-rail"></aside>
       </div>
 
       <!-- Perfil -->

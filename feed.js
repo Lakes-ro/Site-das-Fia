@@ -59,7 +59,7 @@ const createFeedCard = (entry, reactions, comments, userEmoji) => {
   const totalReactions = reactions?.length || 0;
 
   return `
-    <div class="entry-card social-card post ${entry.media_urls?.length ? '' : 'text-only'}" data-entry-id="${entry.id}">
+    <div class="entry-card social-card post ${entry.media_urls?.length ? '' : entry.content.length <= 160 ? 'text-only short' : 'text-only'}" data-entry-id="${entry.id}">
       <div class="entry-header">
         <button class="entry-author link" onclick="openProfile('${entry.user_id}')">
           ${avatarHtml(profile, 'entry-avatar')}

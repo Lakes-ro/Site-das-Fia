@@ -143,18 +143,18 @@ const getColorScheme = () => {
 // primary-color e font-family do usuário são preservados.
 const COLOR_SCHEMES = {
   dark: {
-    '--bg-color':       '#1B1D20',
-    '--bg-secondary':   '#26292D',
-    '--text-color':     '#ECEDEE',
-    '--text-secondary': '#A3A9B0',
-    '--border-color':   '#383C42',
+    '--bg-color':       '#0F1228',
+    '--bg-secondary':   '#1A1F3D',
+    '--text-color':     '#F3F4FB',
+    '--text-secondary': '#A9AFCF',
+    '--border-color':   '#2D3461',
   },
   light: {
-    '--bg-color':       '#FFFFFF',
-    '--bg-secondary':   '#F3F4F5',
-    '--text-color':     '#1C2024',
-    '--text-secondary': '#5F666E',
-    '--border-color':   '#DEE1E4',
+    '--bg-color':       '#F3F1FB',
+    '--bg-secondary':   '#FFFFFF',
+    '--text-color':     '#1B1836',
+    '--text-secondary': '#625E82',
+    '--border-color':   '#DFDBF0',
   }
 };
 
@@ -215,7 +215,7 @@ const switchView = (viewName, { skipLoad = false } = {}) => {
 
   const actions = {
     'my-space':   () => { showView('mySpaceView');  loadMyEntries(); },
-    'feed':       () => { showView('feedView');     if (!skipLoad) loadFeed(); },
+    'feed':       () => { showView('feedView');     loadFeedRail(); if (!skipLoad) loadFeed(); },
     'profile':    () => { showView('profileView');  loadProfileView(); },
     'chat':       () => { showView('chatView');     initChatView(); },
     'birthdays':  () => { showView('birthdaysView'); loadBirthdays(); },

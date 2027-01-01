@@ -418,6 +418,61 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================
+// COLUNA AO LADO DO FEED (telas largas)
+// ============================================
+
+const loadFeedRail = async () => {
+  const rail = document.getElementById('feedRail');
+  if (!rail) return;
+  try {
+    const user = await getUser();
+    const me   = await getProfile(user.id);
+    document.getElementById('composerAvatar').innerHTML = avatarHtml(me, 'entry-avatar');
+
+    const [{ data: members }, { data: birthdays }] = await Promise.all([
+      supabaseClient.from('profiles').select('id, full_name, username, avatar_url, role').neq('id', user.id).order('full_name'),
+      supabaseClient.from('birthdays').select('id, name, day, month').eq('user_id', user.id)
+    ]);
+
+    // Dias até o próximo aniversário de cada pessoa
+    const now   = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const next  = (birthdays || []).map(b => {
+      let date = new Date(today.getFullYear(), b.month - 1, b.day);
+      if (date < today) date = new Date(today.getFullYear() + 1, b.month - 1, b.day);
+      return { ...b, days: Math.round((date - today) / 86400000) };
+    }).sort((a, b) => a.days - b.days).slice(0, 4);
+    const when = (d) => d === 0 ? 'Hoje' : d === 1 ? 'Amanhã' : `Em ${d} dias`;
+
+    rail.innerHTML = `
+      <section class="rail-card rail-me">
+        ${avatarHtml(me, 'profile-avatar')}
+        <strong>${sanitize(me.full_name || '')}</strong>
+        <span>@${sanitize(me.username || '')}</span>
+        <button class="btn-secondary" onclick="openProfile('${user.id}')">Ver perfil</button>
+      </section>
+      ${members?.length ? `
+        <section class="rail-card">
+          <h2>Família</h2>
+          ${members.map(m => `
+            <button class="rail-row" onclick="openProfile('${m.id}')">
+              ${avatarHtml(m, 'entry-avatar')}
+              <span><strong>${sanitize(m.full_name || '')}</strong><small>@${sanitize(m.username || '')}</small></span>
+            </button>`).join('')}
+        </section>` : ''}
+      <section class="rail-card">
+        <h2>Próximos aniversários</h2>
+        ${next.length ? next.map(b => `
+          <div class="rail-row">
+            <span class="rail-date"><b>${b.day}</b>${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][b.month - 1]}</span>
+            <span><strong>${sanitize(b.name)}</strong><small>${when(b.days)}</small></span>
+          </div>`).join('')
+          : '<p>Nenhum cadastrado. Adicione em Aniversários.</p>'}
+      </section>`;
+  } catch (error) { console.error('Erro na coluna lateral:', error); }
+};
+
+// ============================================
 // INICIALIZAÇÃO (chamada pelo app.js)
 // ============================================
 
