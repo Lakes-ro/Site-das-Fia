@@ -360,7 +360,7 @@ document.getElementById('btnNewEntry')?.addEventListener('click', () => {
 
 document.getElementById('btnShareEntry')?.addEventListener('click', () => {
   editingEntryId = null;
-  openEntryModal('Compartilhar no 6º Espaço', true);
+  openEntryModal('Compartilhar com a família', true);
 });
 
 document.getElementById('btnCancelEntry')?.addEventListener('click', () => {

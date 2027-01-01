@@ -1,5 +1,5 @@
 // ============================================
-// 6º ESPAÇO — FEED COLETIVO + SOCIAL
+// NOSSA FAMÍLIA — FEED COLETIVO + SOCIAL
 // Fix #1: sanitize() em todos os dados do banco
 // ============================================
 
@@ -162,7 +162,7 @@ const loadFeed = async () => {
     if (!entries?.length) {
       feedList.innerHTML = `
         <div class="empty-state">
-          <h3>O 6º Espaço está vazio</h3>
+          <h3>Ainda não há publicações</h3>
           <p>Seja o primeiro a compartilhar algo!</p>
         </div>`;
       return;
