@@ -407,3 +407,25 @@ html:has(> .landing-page) { background: #35208A; }
 .landing-page .btn-primary { background: #7A4BEA; }
 .landing-page .btn-primary:hover { background: #6D3FE0; }
 @media (max-width: 899px) { .landing-page .hero-section { padding-bottom: 1.75rem; } .landing-page .auth-section { margin-top: 0; padding-bottom: 2rem; } }
+/* ---- Perfil com mais espaço ---- */
+#profileView .family-strip { display: flex; gap: 1.1rem; margin: 0 0 1.75rem; padding: 6px 4px; overflow-x: auto; scrollbar-width: none; }
+#profileView .family-strip::-webkit-scrollbar { display: none; }
+#profileView .family-strip button { flex: 0 0 76px; display: grid; justify-items: center; gap: .55rem; padding: 0; margin: 0; border: 0; border-radius: 14px; background: none; box-shadow: none; color: var(--text-secondary); font-size: .88rem; line-height: 1.2; }
+#profileView .family-strip .entry-avatar { width: 64px; height: 64px; font-size: 1.15rem; }
+#profileView .family-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+#profileView .family-strip .active { color: var(--text-color); font-weight: 650; }
+#profileView .family-strip .active .entry-avatar { outline: 3px solid var(--primary-color); outline-offset: 3px; }
+#profileView .profile-head { flex-direction: column; text-align: center; gap: 1.25rem; padding: 2.25rem 1.5rem 2rem; margin: 0 0 2.25rem; }
+#profileView .profile-head .profile-avatar { width: 120px; height: 120px; font-size: 2.5rem; }
+#profileView .profile-info { width: 100%; }
+#profileView .profile-head h1 { font-size: 1.65rem; }
+#profileView .profile-user { margin-top: .25rem; }
+#profileView .profile-stats { display: flex; justify-content: center; gap: 2.75rem; margin: 1.5rem 0 1.75rem; font-size: .92rem; color: var(--text-secondary); }
+#profileView .profile-stats strong { display: block; font-size: 1.5rem; line-height: 1.2; color: var(--text-color); }
+#profileView .profile-info > :last-child { margin-bottom: 0; }
+#profileView .profile-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+#profileView .profile-actions .btn-secondary { margin: 0; min-height: 46px; padding: .6rem 1.5rem; font-size: 1rem; }
+#profileView .profile-section { font-size: 1.15rem; margin: 0 0 1rem; }
+#profileView .photo-grid { gap: 12px; margin: 0; }
+#profileView .photo-grid button { border-radius: 16px; }
+@media (max-width: 768px) { #profileView .photo-grid { grid-template-columns: repeat(2, 1fr); } #profileView { padding-bottom: 1.5rem; } #profileView .family-strip { margin-inline: -1rem; padding-inline: 1.25rem; } }

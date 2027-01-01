@@ -256,6 +256,13 @@ window.openProfile = (userId) => {
   switchView('profile');
 };
 
+// Primeiro nome; se duas pessoas têm o mesmo, junta a inicial seguinte ("Julianny S.")
+const _shortNames = (members) => {
+  const parts = members.map(m => (m.full_name || '').trim().split(/\s+/));
+  const first = parts.map(p => p[0].toLowerCase());
+  return parts.map((p, i) => first.filter(f => f === first[i]).length > 1 && p[1] ? `${p[0]} ${p[1][0]}.` : p[0]);
+};
+
 const loadProfileView = async () => {
   const box = document.getElementById('profileContent');
   if (!box) return;
@@ -272,27 +279,33 @@ const loadProfileView = async () => {
     ]);
     if (error) throw error;
 
-    const withMedia = (posts || []).filter(p => p.media_urls?.length);
+    const withMedia  = (posts || []).filter(p => p.media_urls?.length);
+    const mediaCount = withMedia.reduce((n, p) => n + p.media_urls.length, 0);
+    const postCount  = (posts || []).length;
+    const names      = _shortNames(members || []);
     box.innerHTML = `
       <div class="family-strip">
-        ${(members || []).map(m => `
+        ${(members || []).map((m, i) => `
           <button class="${m.id === userId ? 'active' : ''}" onclick="openProfile('${m.id}')">
-            ${avatarHtml(m, 'entry-avatar')}<span>${sanitize((m.full_name || '').split(' ')[0])}</span>
+            ${avatarHtml(m, 'entry-avatar')}<span>${sanitize(names[i])}</span>
           </button>`).join('')}
       </div>
       <div class="profile-head">
         ${avatarHtml(profile, 'profile-avatar')}
-        <div>
+        <div class="profile-info">
           <h1>${sanitize(profile.full_name || '')}</h1>
           <p class="profile-user">@${sanitize(profile.username || '')}</p>
-          <p class="profile-stats"><strong>${(posts || []).length}</strong> publicações
-            <strong>${withMedia.reduce((n, p) => n + p.media_urls.length, 0)}</strong> fotos e vídeos</p>
-          ${isMe ? `
+          <div class="profile-stats">
+            <span><strong>${postCount}</strong> ${postCount === 1 ? 'publicação' : 'publicações'}</span>
+            <span><strong>${mediaCount}</strong> ${mediaCount === 1 ? 'foto ou vídeo' : 'fotos e vídeos'}</span>
+          </div>
+          ${isMe ? `<div class="profile-actions">
             <button class="btn-secondary" id="btnAvatar" onclick="document.getElementById('avatarInput').click()">Trocar foto</button>
-            ${profile.avatar_url ? '<button class="btn-secondary" onclick="removeAvatar()">Remover foto</button>' : ''}` : ''}
+            ${profile.avatar_url ? '<button class="btn-secondary" onclick="removeAvatar()">Remover foto</button>' : ''}</div>` : ''}
         </div>
       </div>
       ${withMedia.length ? `
+        <h2 class="profile-section">Fotos e vídeos</h2>
         <div class="photo-grid">
           ${withMedia.map(p => {
             const url = sanitize(p.media_urls[0]);
@@ -307,6 +320,10 @@ const loadProfileView = async () => {
         </div>`
         : `<div class="empty-state"><h3>Nenhuma foto ainda</h3>
              <p>${isMe ? 'As fotos que você compartilhar aparecem aqui.' : 'Quando ela compartilhar fotos, aparecem aqui.'}</p></div>`}`;
+    // Centraliza na fila a pessoa aberta
+    const strip  = box.querySelector('.family-strip');
+    const active = strip.querySelector('.active');
+    if (active) strip.scrollLeft = active.offsetLeft - strip.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
   } catch (error) {
     console.error('Erro no perfil:', error);
     box.innerHTML = '<div class="error-message">Erro ao carregar o perfil.</div>';
