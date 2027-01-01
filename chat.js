@@ -35,7 +35,7 @@ const createMessageBubble = (message, currentUserId) => {
 
   return `
     <div class="message ${isSent ? 'sent' : 'received'} ${isPaiObserving ? 'observer-mode' : ''}">
-      <div class="message-avatar">${initials}</div>
+      <div class="message-avatar">${sanitize(initials)}</div>
       <div class="message-content">
         ${nameLabel}
         <div class="message-text">${sanitize(message.content)}</div>
@@ -80,7 +80,7 @@ const renderContactList = async (daughters, currentUserId) => {
       <div class="chat-contact ${isActive ? 'active' : ''}"
            data-user-id="${contact.id}"
            onclick="selectContact('${contact.id}')">
-        <div class="contact-avatar">${initials}</div>
+        <div class="contact-avatar">${sanitize(initials)}</div>
         <div class="contact-info">
           <div class="contact-name">${sanitize(contact.full_name)}</div>
           <div class="contact-username">@${sanitize(contact.username || '—')}</div>
@@ -333,6 +333,15 @@ const loadSisterChat = async (otherUserId) => {
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
+    // Marca como lidas as mensagens recebidas nesta conversa
+    await supabaseClient
+      .from('messages')
+      .update({ is_read: true })
+      .eq('conversation_id', chatConversationId)
+      .eq('to_user_id', user.id)
+      .eq('is_read', false);
+    await updateUnreadCount();
+
   } catch (error) {
     console.error('Erro no chat entre filhas:', error);
     chatMessages.innerHTML = `<div class="error-message">Erro: ${error.message}</div>`;
@@ -523,7 +532,7 @@ const loadChatSelector = async () => {
           const initials = pai.full_name?.split(' ').map(n=>n[0]).join('').toUpperCase() || '?';
           html += `
             <div class="chat-contact active" data-user-id="${pai.id}" onclick="selectFilhaContact('${pai.id}','pai')">
-              <div class="contact-avatar">${initials}</div>
+              <div class="contact-avatar">${sanitize(initials)}</div>
               <div class="contact-info">
                 <div class="contact-name">${sanitize(pai.full_name)}</div>
                 <div class="contact-username">@${sanitize(pai.username || '—')}</div>
@@ -537,7 +546,7 @@ const loadChatSelector = async () => {
             const initials = s.full_name?.split(' ').map(n=>n[0]).join('').toUpperCase() || '?';
             return `
               <div class="chat-contact" data-user-id="${s.id}" onclick="selectFilhaContact('${s.id}','filha')">
-                <div class="contact-avatar">${initials}</div>
+                <div class="contact-avatar">${sanitize(initials)}</div>
                 <div class="contact-info">
                   <div class="contact-name">${sanitize(s.full_name)}</div>
                   <div class="contact-username">@${sanitize(s.username || '—')}</div>

@@ -58,7 +58,7 @@ const _initSecretAccess = () => {
 const initApp = async () => {
   try {
     const { data: { user }, error } = await supabaseClient.auth.getUser();
-    if (error || !user) { window.location.href = 'fias.html'; return; }
+    if (error || !user) { window.location.href = 'index.html'; return; }
 
     currentUser    = user;
     currentProfile = await getProfile(user.id);
@@ -88,7 +88,7 @@ const initApp = async () => {
   } catch (error) {
     console.error('❌', error);
     alert(`Erro: ${error.message}`);
-    window.location.href = 'fias.html';
+    window.location.href = 'index.html';
   }
 };
 
@@ -447,7 +447,7 @@ const loadAdminPanel = async () => {
         const initials = m.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
         return `
           <div class="family-member">
-            <div class="member-avatar">${initials}</div>
+            <div class="member-avatar">${sanitize(initials)}</div>
             <div class="member-info">
               <div class="member-name">${sanitize(m.full_name || '—')}</div>
               <div class="member-username">@${sanitize(m.username || '—')}</div>
@@ -480,7 +480,7 @@ const loadAdminPanel = async () => {
 document.getElementById('navLogout')?.addEventListener('click', async () => {
   if (!confirm('Deseja realmente sair?')) return;
   try { await supabaseClient.auth.signOut(); } finally {
-    window.location.href = 'fias.html';
+    window.location.href = 'index.html';
   }
 });
 

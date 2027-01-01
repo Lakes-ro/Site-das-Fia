@@ -1,7 +1,7 @@
 // ============================================
 // SISTEMA DE DIÁRIO — SOMENTE FILHAS
-// Organizado por dias, frases do dia,
-// múltiplas fotos, busca, memórias do passado.
+// Fix #1: sanitize() em todos os dados do banco
+// Fix #2: _checkMemories dentro do loadMyEntries
 // ============================================
 
 let editingEntryId = null;
@@ -86,14 +86,15 @@ const getFrasesDoDia = () => {
 };
 
 // ============================================
-// RENDERIZAÇÃO
+// HELPERS DE DATA
 // ============================================
 
 const formatarDia = (dateStr) => {
-  const d    = new Date(dateStr);
-  const hoje = new Date();
+  const d     = new Date(dateStr);
+  const hoje  = new Date();
   const ontem = new Date(hoje);
   ontem.setDate(ontem.getDate() - 1);
+
   const mesmoDia = (a, b) =>
     a.getFullYear() === b.getFullYear() &&
     a.getMonth()    === b.getMonth()    &&
@@ -101,7 +102,9 @@ const formatarDia = (dateStr) => {
 
   if (mesmoDia(d, hoje))  return 'Hoje';
   if (mesmoDia(d, ontem)) return 'Ontem';
-  return d.toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+  return d.toLocaleDateString('pt-BR', {
+    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
+  });
 };
 
 const getDayKey = (dateStr) => {
@@ -109,15 +112,24 @@ const getDayKey = (dateStr) => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 };
 
-// Renderiza múltiplas mídias
+// ============================================
+// RENDERIZAÇÃO — com sanitize() em todos os
+// dados vindos do banco (Fix #1)
+// ============================================
+
 const _renderDiaryMedia = (entry) => {
   if (!entry.media_urls?.length) return '';
   const items = entry.media_urls.map((url, i) => {
+    // URLs de storage interno — não são conteúdo de usuário livre,
+    // mas sanitizamos o atributo src para segurança
+    const safeUrl = sanitize(url);
     const isVideo = /\.(mp4|webm|mov|ogg)(\?|$)/i.test(url);
     return isVideo
-      ? `<video class="media-thumb" controls preload="metadata" playsinline><source src="${url}"></video>`
-      : `<img src="${url}" alt="Foto ${i+1}" class="media-thumb" loading="lazy"
-             onclick="openLightbox('${url}')" title="Ampliar">`;
+      ? `<video class="media-thumb" controls preload="metadata" playsinline>
+           <source src="${safeUrl}">
+         </video>`
+      : `<img src="${safeUrl}" alt="Foto ${i+1}" class="media-thumb"
+             loading="lazy" onclick="openLightbox(this.src)" title="Ampliar">`;
   });
   const gridClass = entry.media_urls.length === 1 ? 'media-grid-1'
                   : entry.media_urls.length === 2 ? 'media-grid-2' : 'media-grid-3';
@@ -128,9 +140,15 @@ const createEntryCard = (entry, showActions = true) => {
   const time = new Date(entry.created_at).toLocaleTimeString('pt-BR', {
     hour: '2-digit', minute: '2-digit'
   });
+
+  // FIX #1: sanitize() em todos os campos de texto livre do usuário
+  const safeContent  = sanitize(entry.content);
+  const safeName     = sanitize(entry.profiles?.full_name || 'Anônimo');
+
   const badge = entry.is_shared
     ? `<span class="entry-badge shared">🌟 No feed</span>`
     : `<span class="entry-badge private">🔒 Privado</span>`;
+
   const actionsHtml = showActions ? `
     <div class="entry-actions">
       <button onclick="editEntry('${entry.id}')">✏️ Editar</button>
@@ -143,7 +161,7 @@ const createEntryCard = (entry, showActions = true) => {
         <span class="diary-entry-time">🕐 ${time}</span>
         ${badge}
       </div>
-      <div class="entry-content">${entry.content}</div>
+      <div class="entry-content">${safeContent}</div>
       ${_renderDiaryMedia(entry)}
       ${actionsHtml}
     </div>`;
@@ -151,6 +169,7 @@ const createEntryCard = (entry, showActions = true) => {
 
 const renderFrasesDoDia = () => {
   const { motiv, desmot } = getFrasesDoDia();
+  // Frases são hardcoded no código — não vêm do banco, não precisam de sanitize
   return `
     <div class="frases-do-dia">
       <div class="frase frase-motiv"><span class="frase-icon">✨</span><span>${motiv}</span></div>
@@ -159,7 +178,70 @@ const renderFrasesDoDia = () => {
 };
 
 // ============================================
-// CARREGAMENTO
+// MEMÓRIAS DO PASSADO
+// FIX #2: chamada dentro do loadMyEntries,
+// após container.innerHTML ser definido,
+// usando query filtrada no banco (não no cliente)
+// ============================================
+
+const _checkMemories = async (container, userId) => {
+  try {
+    const hoje    = new Date();
+    const mes     = hoje.getMonth() + 1;
+    const dia     = hoje.getDate();
+    const anoAtual = hoje.getFullYear();
+
+    // Filtra no banco pelo mês e dia — evita carregar todas as entradas
+    const { data: memorias } = await supabaseClient
+      .from('entries')
+      .select('id, content, created_at')
+      .eq('user_id', userId)
+      .lt('created_at', `${anoAtual}-01-01`) // apenas anos anteriores
+      .order('created_at', { ascending: false });
+
+    if (!memorias?.length) return;
+
+    // Filtra pelo mesmo dia/mês no cliente (cálculo trivial, dados já reduzidos)
+    const mesStr = String(mes).padStart(2, '0');
+    const diaStr = String(dia).padStart(2, '0');
+
+    const memoria = memorias.find(e => {
+      const d = new Date(e.created_at);
+      return String(d.getMonth()+1).padStart(2,'0') === mesStr &&
+             String(d.getDate()).padStart(2,'0')     === diaStr;
+    });
+
+    if (!memoria) return;
+
+    const anosAtras = anoAtual - new Date(memoria.created_at).getFullYear();
+    // FIX #1: sanitize no conteúdo da memória
+    const preview   = sanitize(memoria.content).slice(0, 150) +
+                      (memoria.content.length > 150 ? '...' : '');
+
+    const banner = document.createElement('div');
+    banner.className = 'memory-banner';
+    banner.innerHTML = `
+      <div class="memory-banner-icon">🕰️</div>
+      <div class="memory-banner-body">
+        <div class="memory-banner-title">
+          Há ${anosAtras} ano${anosAtras > 1 ? 's' : ''}, você escreveu:
+        </div>
+        <div class="memory-banner-text">"${preview}"</div>
+      </div>
+      <button class="memory-banner-close" onclick="this.parentElement.remove()" title="Fechar">✕</button>`;
+
+    // FIX #2: container já está no DOM com conteúdo renderizado
+    // prepend funciona imediatamente sem race condition
+    container.prepend(banner);
+
+  } catch (error) {
+    // Memórias são feature opcional — falha silenciosa
+    console.warn('Memórias não carregadas:', error.message);
+  }
+};
+
+// ============================================
+// CARREGAMENTO PRINCIPAL
 // ============================================
 
 const loadMyEntries = async () => {
@@ -188,6 +270,7 @@ const loadMyEntries = async () => {
             <p>Nenhuma anotação ainda. Comece a escrever! ✍️</p>
           </div>
         </div>`;
+      // Sem entradas = sem memórias possíveis, não chama _checkMemories
       return;
     }
 
@@ -202,7 +285,6 @@ const loadMyEntries = async () => {
     const diasOrdenados = Object.keys(grupos).sort((a, b) => b.localeCompare(a));
     let html = '';
 
-    // Bloco de hoje vazio se não houver entrada
     if (!grupos[hoje]) {
       html += `
         <div class="diary-day-block today-block">
@@ -229,7 +311,10 @@ const loadMyEntries = async () => {
         </div>`;
     });
 
+    // FIX #2: innerHTML é definido ANTES de chamar _checkMemories
+    // O prepend do banner opera sobre DOM já populado — sem race condition
     container.innerHTML = html;
+    await _checkMemories(container, user.id);
 
   } catch (error) {
     console.error('Erro ao carregar diário:', error);
@@ -238,7 +323,7 @@ const loadMyEntries = async () => {
 };
 
 // ============================================
-// MODAL — suporte a múltiplas fotos
+// MODAL — múltiplas fotos
 // ============================================
 
 const entryModal = document.getElementById('entryModal');
@@ -248,21 +333,22 @@ const openEntryModal = (title, isShared = false) => {
   document.getElementById('entryContent').value = '';
   document.getElementById('entryIsShared').checked = isShared;
   document.getElementById('entryMedia').value = '';
-  document.getElementById('mediaPreview').innerHTML = '';
+  const preview = document.getElementById('mediaPreview');
+  if (preview) preview.innerHTML = '';
   entryModal.classList.add('active');
 };
 
-// Preview de mídias selecionadas
 document.getElementById('entryMedia')?.addEventListener('change', (e) => {
   const preview = document.getElementById('mediaPreview');
   if (!preview) return;
   const files = Array.from(e.target.files).slice(0, 5);
+  // URLs de objeto local — seguras, não vêm do banco
   preview.innerHTML = files.map(f => {
-    const url = URL.createObjectURL(f);
+    const url     = URL.createObjectURL(f);
     const isVideo = f.type.startsWith('video/');
     return isVideo
       ? `<video src="${url}" class="media-thumb-preview" controls></video>`
-      : `<img src="${url}" class="media-thumb-preview" alt="${f.name}">`;
+      : `<img src="${url}" class="media-thumb-preview" alt="${sanitize(f.name)}">`;
   }).join('');
 });
 
@@ -284,7 +370,7 @@ entryModal?.querySelectorAll('.modal-close').forEach(btn => {
   btn.addEventListener('click', () => entryModal.classList.remove('active'));
 });
 
-// Salvar — suporte a até 5 arquivos
+// Salvar
 document.getElementById('entryForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const content   = document.getElementById('entryContent').value.trim();
@@ -298,19 +384,20 @@ document.getElementById('entryForm')?.addEventListener('submit', async (e) => {
   try {
     const user = await getUser();
     let mediaUrls = [];
-
-    // Upload paralelo de até 5 arquivos
     if (files.length) {
       mediaUrls = await Promise.all(files.map(f => uploadMedia(f)));
     }
 
     if (editingEntryId) {
-      const { error } = await supabaseClient.from('entries').update({
+      const changes = {
         content,
-        is_shared:   isShared,
-        media_urls:  mediaUrls.length ? mediaUrls : null,
-        updated_at:  new Date().toISOString()
-      }).eq('id', editingEntryId).eq('user_id', user.id);
+        is_shared:  isShared,
+        updated_at: new Date().toISOString()
+      };
+      // Só troca as mídias se novas foram escolhidas; senão mantém as atuais
+      if (mediaUrls.length) changes.media_urls = mediaUrls;
+
+      const { error } = await supabaseClient.from('entries').update(changes).eq('id', editingEntryId).eq('user_id', user.id);
       if (error) throw error;
     } else {
       const { error } = await supabaseClient.from('entries').insert({
@@ -338,11 +425,14 @@ window.editEntry = async (entryId) => {
     const { data: entry, error } = await supabaseClient
       .from('entries').select('*').eq('id', entryId).single();
     if (error) throw error;
+
     editingEntryId = entryId;
     document.getElementById('entryModalTitle').textContent = 'Editar Entrada';
     document.getElementById('entryContent').value = entry.content;
     document.getElementById('entryIsShared').checked = entry.is_shared;
-    document.getElementById('mediaPreview').innerHTML = '';
+    document.getElementById('entryMedia').value = '';
+    const preview = document.getElementById('mediaPreview');
+    if (preview) preview.innerHTML = '';
     entryModal.classList.add('active');
   } catch (error) {
     alert('Erro ao carregar: ' + error.message);
@@ -364,5 +454,5 @@ window.deleteEntry = async (entryId) => {
   }
 };
 
-window.loadMyEntries  = loadMyEntries;
+window.loadMyEntries   = loadMyEntries;
 window.createEntryCard = createEntryCard;

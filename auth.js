@@ -89,7 +89,7 @@ signupForm?.addEventListener('submit', async (e) => {
 
   setLoading(signupForm, true);
   try {
-    const { error } = await supabaseClient.auth.signUp({
+    const { data, error } = await supabaseClient.auth.signUp({
       email, password,
       options: {
         data: {
@@ -100,13 +100,24 @@ signupForm?.addEventListener('submit', async (e) => {
       }
     });
     if (error) throw error;
-    showMessage('✅ Conta criada! Você já pode fazer login.', 'success');
+    // Com a confirmação de e-mail ligada, o Supabase não devolve sessão no cadastro
+    const needsConfirmation = !data?.session;
+    showMessage(
+      needsConfirmation
+        ? '✅ Conta criada! Abra o link que enviamos para o seu e-mail (veja também o spam) e depois faça login.'
+        : '✅ Conta criada! Você já pode fazer login.',
+      'success'
+    );
     setTimeout(() => {
       signupSection.style.display = 'none';
       loginSection.style.display  = 'block';
       signupForm.reset();
-      authMessage.className = 'auth-message';
-      authMessage.textContent = '';
+      setLoading(signupForm, false);
+      // O aviso de confirmação continua na tela até a próxima ação
+      if (!needsConfirmation) {
+        authMessage.className = 'auth-message';
+        authMessage.textContent = '';
+      }
     }, 2500);
   } catch (error) {
     const msgs = {

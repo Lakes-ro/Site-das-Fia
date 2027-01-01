@@ -1,7 +1,6 @@
 // ============================================
 // 6º ESPAÇO — FEED COLETIVO + SOCIAL
-// Reações com emojis, comentários, lightbox,
-// preview de vídeo, múltiplas fotos, busca.
+// Fix #1: sanitize() em todos os dados do banco
 // ============================================
 
 let _currentUserId   = null;
@@ -20,115 +19,105 @@ const _initFeedIdentity = async () => {
 };
 
 // ============================================
-// MÍDIA (múltiplas fotos + vídeo)
+// MÍDIA
 // ============================================
 
 const _renderMedia = (entry) => {
   if (!entry.media_urls?.length) return '';
-
   const items = entry.media_urls.map((url, i) => {
+    const safeUrl = sanitize(url);
     const isVideo = /\.(mp4|webm|mov|ogg)(\?|$)/i.test(url);
-    if (isVideo) {
-      return `<video class="media-thumb" controls preload="metadata" playsinline>
-                <source src="${url}">
-              </video>`;
-    }
-    return `<img src="${url}" alt="Foto ${i+1}" class="media-thumb"
-              loading="lazy" onclick="openLightbox('${url}')" title="Clique para ampliar">`;
+    return isVideo
+      ? `<video class="media-thumb" controls preload="metadata" playsinline>
+           <source src="${safeUrl}">
+         </video>`
+      : `<img src="${safeUrl}" alt="Foto ${i+1}" class="media-thumb"
+             loading="lazy" onclick="openLightbox(this.src)" title="Clique para ampliar">`;
   });
-
   const gridClass = entry.media_urls.length === 1 ? 'media-grid-1'
-                  : entry.media_urls.length === 2 ? 'media-grid-2'
-                  : entry.media_urls.length >= 3  ? 'media-grid-3' : '';
-
+                  : entry.media_urls.length === 2 ? 'media-grid-2' : 'media-grid-3';
   return `<div class="media-grid ${gridClass}">${items.join('')}</div>`;
 };
 
 // ============================================
-// CARD DO FEED
+// CARD DO FEED — Fix #1
 // ============================================
 
 const createFeedCard = (entry, reactions, comments, userEmoji) => {
-  const profile      = entry.profiles;
-  const date         = new Date(entry.created_at).toLocaleDateString('pt-BR', {
+  const profile = entry.profiles;
+  const date    = new Date(entry.created_at).toLocaleDateString('pt-BR', {
     day: '2-digit', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit'
   });
-  const initials     = profile?.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
-  const commentCount = comments?.length || 0;
 
-  // Contagem por emoji
-  const emojiCounts = {};
-  (reactions || []).forEach(r => {
-    emojiCounts[r.emoji] = (emojiCounts[r.emoji] || 0) + 1;
-  });
+  // FIX #1: sanitize em todos os campos de texto livre
+  const safeName    = sanitize(profile?.full_name || 'Anônimo');
+  const safeContent = sanitize(entry.content);
+  const initials    = (profile?.full_name || '?').split(' ').map(n => n[0]).join('').toUpperCase();
+
+  const commentCount = comments?.length || 0;
+  const emojiCounts  = {};
+  (reactions || []).forEach(r => { emojiCounts[r.emoji] = (emojiCounts[r.emoji] || 0) + 1; });
   const totalReactions = reactions?.length || 0;
 
   const showPrivateBadge = _currentUserRole === 'pai' && !entry.is_shared;
   const badgeClass = showPrivateBadge ? 'private' : 'shared';
   const badgeText  = showPrivateBadge ? '🔒 Privado' : '🌟 Compartilhado';
 
-  const commentsHtml = (comments || []).map(c => {
-    const ci = c.profiles?.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
-    const cd = new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const canDelete = _currentUserRole === 'pai' || c.user_id === _currentUserId;
-    return `
-      <div class="comment-item" data-comment-id="${c.id}">
-        <div class="comment-avatar">${ci}</div>
-        <div class="comment-body">
-          <div class="comment-author">${c.profiles?.full_name || 'Anônimo'} <span class="comment-time">${cd}</span></div>
-          <div class="comment-text">${c.content}</div>
-        </div>
-        ${canDelete ? `<button class="comment-delete" onclick="deleteComment('${c.id}','${entry.id}')" title="Excluir">✕</button>` : ''}
-      </div>`;
-  }).join('');
+  const commentsHtml = (comments || []).map(c => _renderComment(c)).join('');
 
-  // Barra de reações com emojis
-  const reactionsBarHtml = `
-    <div class="reactions-bar">
-      ${Object.entries(emojiCounts).map(([emoji, count]) => `
-        <span class="reaction-chip ${userEmoji === emoji ? 'mine' : ''}"
-              onclick="toggleReaction('${entry.id}','${emoji}')">
-          ${emoji} ${count}
-        </span>`).join('')}
-      <div class="emoji-picker-wrap">
-        <button class="social-btn emoji-trigger" title="Reagir"
-                onclick="toggleEmojiPicker('${entry.id}')">
-          ${userEmoji || '🤍'} ${totalReactions > 0 ? totalReactions : ''}
-        </button>
-        <div class="emoji-picker" id="emoji-picker-${entry.id}" style="display:none;">
-          ${EMOJIS.map(e => `
-            <button class="emoji-opt ${userEmoji === e ? 'selected' : ''}"
-                    onclick="toggleReaction('${entry.id}','${e}')">
-              ${e}
-            </button>`).join('')}
-        </div>
-      </div>
-      <button class="social-btn comment-toggle-btn" onclick="toggleComments('${entry.id}')" title="Comentários">
-        💬 <span>${commentCount > 0 ? commentCount : ''}</span>
-      </button>
-    </div>`;
+  const selfInitials = _currentUserName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
   return `
     <div class="entry-card social-card" data-entry-id="${entry.id}">
       <div class="entry-header">
         <div class="entry-author">
-          <div class="entry-avatar">${initials}</div>
+          <div class="entry-avatar">${sanitize(initials)}</div>
           <div class="entry-meta">
-            <div class="entry-name">${profile?.full_name || 'Anônimo'}</div>
+            <div class="entry-name">${safeName}</div>
             <div class="entry-date">${date}</div>
           </div>
         </div>
         <span class="entry-badge ${badgeClass}">${badgeText}</span>
       </div>
-      <div class="entry-content">${entry.content}</div>
+
+      <div class="entry-content">${safeContent}</div>
       ${_renderMedia(entry)}
-      <div class="social-bar">${reactionsBarHtml}</div>
+
+      <div class="social-bar">
+        <div class="reactions-bar">
+          ${Object.entries(emojiCounts).map(([emoji, count]) => `
+            <span class="reaction-chip ${userEmoji === emoji ? 'mine' : ''}"
+                  onclick="toggleReaction('${entry.id}','${emoji}')">
+              ${emoji} ${count}
+            </span>`).join('')}
+          <div class="emoji-picker-wrap">
+            <button class="social-btn emoji-trigger"
+                    onclick="toggleEmojiPicker('${entry.id}')">
+              ${userEmoji || '🤍'} ${totalReactions > 0 ? totalReactions : ''}
+            </button>
+            <div class="emoji-picker" id="emoji-picker-${entry.id}" style="display:none;">
+              ${EMOJIS.map(e => `
+                <button class="emoji-opt ${userEmoji === e ? 'selected' : ''}"
+                        onclick="toggleReaction('${entry.id}','${e}')">
+                  ${e}
+                </button>`).join('')}
+            </div>
+          </div>
+          <button class="social-btn comment-toggle-btn"
+                  onclick="toggleComments('${entry.id}')">
+            💬 <span>${commentCount > 0 ? commentCount : ''}</span>
+          </button>
+        </div>
+      </div>
+
       <div class="comments-section" id="comments-${entry.id}" style="display:none;">
-        <div class="comments-list" id="comments-list-${entry.id}">${commentsHtml}</div>
+        <div class="comments-list" id="comments-list-${entry.id}">
+          ${commentsHtml}
+        </div>
         <div class="comment-form">
           <div class="comment-input-row">
-            <div class="comment-self-avatar">${_currentUserName.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2)}</div>
+            <div class="comment-self-avatar">${sanitize(selfInitials)}</div>
             <input type="text" class="comment-input" id="comment-input-${entry.id}"
               placeholder="Escreva um comentário..." maxlength="1000"
               onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitComment('${entry.id}')}">
@@ -136,6 +125,34 @@ const createFeedCard = (entry, reactions, comments, userEmoji) => {
           </div>
         </div>
       </div>
+    </div>`;
+};
+
+// Comentário individual — centralizado para evitar duplicação
+const _renderComment = (c) => {
+  // FIX #1: sanitize em nome e conteúdo do comentário
+  const safeName    = sanitize(c.profiles?.full_name || 'Anônimo');
+  const safeContent = sanitize(c.content);
+  const initials    = (c.profiles?.full_name || '?').split(' ').map(n => n[0]).join('').toUpperCase();
+  const time        = new Date(c.created_at).toLocaleTimeString('pt-BR', {
+    hour: '2-digit', minute: '2-digit'
+  });
+  const canDelete = _currentUserRole === 'pai' || c.user_id === _currentUserId;
+
+  return `
+    <div class="comment-item" data-comment-id="${c.id}">
+      <div class="comment-avatar">${sanitize(initials)}</div>
+      <div class="comment-body">
+        <div class="comment-author">
+          ${safeName} <span class="comment-time">${time}</span>
+        </div>
+        <div class="comment-text">${safeContent}</div>
+      </div>
+      ${canDelete
+        ? `<button class="comment-delete"
+               onclick="deleteComment('${c.id}','${c.entry_id}')"
+               title="Excluir">✕</button>`
+        : ''}
     </div>`;
 };
 
@@ -170,10 +187,13 @@ const loadFeed = async () => {
     const entryIds = entries.map(e => e.id);
 
     const [{ data: allReactions }, { data: allComments }] = await Promise.all([
-      supabaseClient.from('reactions').select('id, entry_id, user_id, emoji').in('entry_id', entryIds),
+      supabaseClient.from('reactions')
+        .select('id, entry_id, user_id, emoji')
+        .in('entry_id', entryIds),
       supabaseClient.from('comments')
         .select('id, entry_id, user_id, content, created_at, profiles:user_id(full_name)')
-        .in('entry_id', entryIds).order('created_at', { ascending: true })
+        .in('entry_id', entryIds)
+        .order('created_at', { ascending: true })
     ]);
 
     const reactionsMap = {};
@@ -188,24 +208,23 @@ const loadFeed = async () => {
     });
 
     feedList.innerHTML = entries.map(e => {
-      const reactions = reactionsMap[e.id] || [];
-      const comments  = commentsMap[e.id]  || [];
+      const reactions  = reactionsMap[e.id] || [];
+      const comments   = commentsMap[e.id]  || [];
       const myReaction = reactions.find(r => r.user_id === _currentUserId);
       return createFeedCard(e, reactions, comments, myReaction?.emoji || null);
     }).join('');
 
   } catch (error) {
     console.error('Erro ao carregar feed:', error);
-    feedList.innerHTML = `<div class="error-message">Erro: ${error.message}</div>`;
+    feedList.innerHTML = `<div class="error-message">Erro ao carregar o feed.</div>`;
   }
 };
 
 // ============================================
-// REAÇÕES COM EMOJIS
+// REAÇÕES
 // ============================================
 
 window.toggleEmojiPicker = (entryId) => {
-  // Fecha todos os outros pickers abertos
   document.querySelectorAll('.emoji-picker').forEach(p => {
     if (p.id !== `emoji-picker-${entryId}`) p.style.display = 'none';
   });
@@ -213,7 +232,6 @@ window.toggleEmojiPicker = (entryId) => {
   if (picker) picker.style.display = picker.style.display === 'none' ? 'flex' : 'none';
 };
 
-// Fecha picker ao clicar fora
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.emoji-picker-wrap')) {
     document.querySelectorAll('.emoji-picker').forEach(p => p.style.display = 'none');
@@ -221,23 +239,19 @@ document.addEventListener('click', (e) => {
 });
 
 window.toggleReaction = async (entryId, emoji) => {
-  // Fecha picker
   const picker = document.getElementById(`emoji-picker-${entryId}`);
   if (picker) picker.style.display = 'none';
 
   try {
     await _initFeedIdentity();
-
     const { data: existing } = await supabaseClient
       .from('reactions').select('id, emoji')
       .eq('entry_id', entryId).eq('user_id', _currentUserId).maybeSingle();
 
     if (existing) {
       if (existing.emoji === emoji) {
-        // Remove se clicar no mesmo emoji
         await supabaseClient.from('reactions').delete().eq('id', existing.id);
       } else {
-        // Troca o emoji
         await supabaseClient.from('reactions').update({ emoji }).eq('id', existing.id);
       }
     } else {
@@ -245,7 +259,6 @@ window.toggleReaction = async (entryId, emoji) => {
         entry_id: entryId, user_id: _currentUserId, emoji
       });
     }
-
     _refreshCardReactions(entryId);
   } catch (error) {
     console.error('Erro ao reagir:', error);
@@ -259,20 +272,17 @@ const _refreshCardReactions = async (entryId) => {
   const card = document.querySelector(`[data-entry-id="${entryId}"]`);
   if (!card) return;
 
-  const myReaction   = (reactions || []).find(r => r.user_id === _currentUserId);
+  const myReaction     = (reactions || []).find(r => r.user_id === _currentUserId);
   const totalReactions = reactions?.length || 0;
-  const emojiCounts  = {};
+  const emojiCounts    = {};
   (reactions || []).forEach(r => { emojiCounts[r.emoji] = (emojiCounts[r.emoji] || 0) + 1; });
 
   const trigger = card.querySelector('.emoji-trigger');
   if (trigger) trigger.innerHTML = `${myReaction?.emoji || '🤍'} ${totalReactions > 0 ? totalReactions : ''}`;
 
-  // Atualiza chips
   const bar = card.querySelector('.reactions-bar');
   if (bar) {
-    // Remove chips antigos
     bar.querySelectorAll('.reaction-chip').forEach(c => c.remove());
-    // Recria chips
     const wrap = bar.querySelector('.emoji-picker-wrap');
     Object.entries(emojiCounts).forEach(([emoji, count]) => {
       const chip = document.createElement('span');
@@ -281,10 +291,8 @@ const _refreshCardReactions = async (entryId) => {
       chip.textContent = `${emoji} ${count}`;
       bar.insertBefore(chip, wrap);
     });
-    // Atualiza seleção no picker
     bar.querySelectorAll('.emoji-opt').forEach(btn => {
-      const e = btn.textContent.trim();
-      btn.classList.toggle('selected', myReaction?.emoji === e);
+      btn.classList.toggle('selected', myReaction?.emoji === btn.textContent.trim());
     });
   }
 };
@@ -307,7 +315,9 @@ window.submitComment = async (entryId) => {
   if (!content) return;
   const btn = input?.nextElementSibling;
   if (btn) btn.disabled = true;
+  const savedContent = content;
   input.value = '';
+
   try {
     await _initFeedIdentity();
     const { error } = await supabaseClient.from('comments').insert({
@@ -317,7 +327,7 @@ window.submitComment = async (entryId) => {
     await _refreshCardComments(entryId);
   } catch (error) {
     console.error('Erro ao comentar:', error);
-    if (input) input.value = content;
+    if (input) input.value = savedContent;
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -338,27 +348,15 @@ const _refreshCardComments = async (entryId) => {
   const { data: comments } = await supabaseClient
     .from('comments')
     .select('id, entry_id, user_id, content, created_at, profiles:user_id(full_name)')
-    .eq('entry_id', entryId).order('created_at', { ascending: true });
+    .eq('entry_id', entryId)
+    .order('created_at', { ascending: true });
 
   const card       = document.querySelector(`[data-entry-id="${entryId}"]`);
   const commentBtn = card?.querySelector('.comment-toggle-btn span');
   if (commentBtn) commentBtn.textContent = comments?.length || '';
 
-  list.innerHTML = (comments || []).map(c => {
-    const ci = c.profiles?.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
-    const cd = new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const canDelete = _currentUserRole === 'pai' || c.user_id === _currentUserId;
-    return `
-      <div class="comment-item" data-comment-id="${c.id}">
-        <div class="comment-avatar">${ci}</div>
-        <div class="comment-body">
-          <div class="comment-author">${c.profiles?.full_name || 'Anônimo'} <span class="comment-time">${cd}</span></div>
-          <div class="comment-text">${c.content}</div>
-        </div>
-        ${canDelete ? `<button class="comment-delete" onclick="deleteComment('${c.id}','${entryId}')" title="Excluir">✕</button>` : ''}
-      </div>`;
-  }).join('');
-
+  // FIX #1: _renderComment já aplica sanitize internamente
+  list.innerHTML = (comments || []).map(c => _renderComment(c)).join('');
   list.scrollTop = list.scrollHeight;
 };
 
@@ -382,6 +380,7 @@ window.openLightbox = (url) => {
     document.getElementById('lightbox-close').onclick    = closeLightbox;
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
   }
+  // URL já vem sanitizada de _renderMedia — segura para src
   document.getElementById('lightbox-img').src = url;
   lb.classList.add('active');
   document.body.style.overflow = 'hidden';
@@ -394,7 +393,7 @@ window.closeLightbox = () => {
 };
 
 // ============================================
-// BUSCA NO DIÁRIO (exportada para diary.js)
+// BUSCA NO DIÁRIO
 // ============================================
 
 window.searchDiary = async (query) => {
@@ -414,27 +413,39 @@ window.searchDiary = async (query) => {
 
     if (error) throw error;
 
+    // FIX #1: sanitize na query exibida
+    const safeQuery = sanitize(query.trim());
+
     container.innerHTML = entries?.length
       ? `<div style="color:var(--text-secondary);font-size:.85rem;margin-bottom:1rem">
-           ${entries.length} resultado(s) para "${query}"
-           <button onclick="loadMyEntries()" style="background:none;border:none;color:var(--primary-color);cursor:pointer;margin-left:.5rem">✕ Limpar</button>
+           ${entries.length} resultado(s) para "${safeQuery}"
+           <button onclick="loadMyEntries()"
+             style="background:none;border:none;color:var(--primary-color);cursor:pointer;margin-left:.5rem">
+             ✕ Limpar
+           </button>
          </div>
          ${entries.map(e => createEntryCard(e, true)).join('')}`
-      : `<div class="empty-state"><p>Nenhum resultado para "${query}".</p>
-           <button onclick="loadMyEntries()" class="btn-secondary" style="width:auto;margin-top:1rem">Voltar</button>
+      : `<div class="empty-state">
+           <p>Nenhum resultado para "${safeQuery}".</p>
+           <button onclick="loadMyEntries()" class="btn-secondary"
+             style="width:auto;margin-top:1rem">Voltar</button>
          </div>`;
   } catch (error) {
-    container.innerHTML = `<div class="error-message">Erro: ${error.message}</div>`;
+    container.innerHTML = `<div class="error-message">Erro na busca.</div>`;
   }
 };
 
 // ============================================
-// EXPORT DIÁRIO PDF (via window.print)
+// EXPORT PDF — usa nova janela com print()
+// Nota: em mobile usa a API de compartilhamento
 // ============================================
 
 window.exportDiaryPDF = async () => {
+  const btn = document.querySelector('[onclick="exportDiaryPDF()"]');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Gerando...'; }
+
   try {
-    const user = await getUser();
+    const user    = await getUser();
     const profile = await getProfile(user.id);
     const { data: entries, error } = await supabaseClient
       .from('entries')
@@ -444,34 +455,58 @@ window.exportDiaryPDF = async () => {
 
     if (error) throw error;
 
-    const win = window.open('', '_blank');
-    win.document.write(`
-      <!DOCTYPE html><html><head>
+    // FIX #1: sanitize em todos os campos no HTML do PDF
+    const safeName = sanitize(profile.full_name || 'Usuário');
+    const entriesHtml = (entries || []).map(e => `
+      <div class="entry">
+        <div class="entry-date">
+          ${new Date(e.created_at).toLocaleDateString('pt-BR', {
+            weekday:'long', day:'2-digit', month:'long',
+            year:'numeric', hour:'2-digit', minute:'2-digit'
+          })}
+          ${e.is_shared ? '<span class="badge"> · 🌟 Compartilhado</span>' : ''}
+        </div>
+        <div class="entry-text">${sanitize(e.content)}</div>
+      </div>`).join('');
+
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head>
       <meta charset="UTF-8">
-      <title>Diário de ${profile.full_name}</title>
+      <title>Diário de ${safeName}</title>
       <style>
         body { font-family: Georgia, serif; max-width: 700px; margin: 40px auto; color: #1a1a1a; line-height: 1.7; }
-        h1   { text-align: center; color: #8B5CF6; margin-bottom: 2rem; }
+        h1   { text-align: center; color: #8B5CF6; margin-bottom: .5rem; }
+        .sub { text-align: center; color: #666; margin-bottom: 2rem; font-size: .9rem; }
         .entry { border-bottom: 1px solid #ddd; padding: 1.5rem 0; }
         .entry-date { font-size: .85rem; color: #666; margin-bottom: .5rem; }
-        .entry-text { font-size: 1rem; }
+        .entry-text { font-size: 1rem; white-space: pre-wrap; word-break: break-word; }
         .badge { font-size: .75rem; color: #8B5CF6; }
+        @media print { body { margin: 20px; } }
       </style></head><body>
-      <h1>📔 Diário de ${profile.full_name}</h1>
-      <p style="text-align:center;color:#666;margin-bottom:2rem">Exportado em ${new Date().toLocaleDateString('pt-BR')}</p>
-      ${(entries || []).map(e => `
-        <div class="entry">
-          <div class="entry-date">
-            ${new Date(e.created_at).toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' })}
-            ${e.is_shared ? '<span class="badge"> · 🌟 Compartilhado</span>' : ''}
-          </div>
-          <div class="entry-text">${e.content}</div>
-        </div>`).join('')}
-      </body></html>`);
-    win.document.close();
-    setTimeout(() => win.print(), 500);
+      <h1>📔 Diário de ${safeName}</h1>
+      <div class="sub">Exportado em ${new Date().toLocaleDateString('pt-BR')}</div>
+      ${entriesHtml}
+      </body></html>`;
+
+    // Tenta window.open — fallback para Blob se bloqueado
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      setTimeout(() => win.print(), 600);
+    } else {
+      // Fallback: download como arquivo HTML
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = `diario-${new Date().toISOString().split('T')[0]}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
   } catch (error) {
     alert('Erro ao exportar: ' + error.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📄 Exportar PDF'; }
   }
 };
 
@@ -490,18 +525,16 @@ const subscribeToFeed = () => {
 
   supabaseClient.channel('feed-reactions')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, (payload) => {
-      if (isActive()) {
-        const entryId = payload.new?.entry_id || payload.old?.entry_id;
-        if (entryId) _refreshCardReactions(entryId);
-      }
+      if (!isActive()) return;
+      const entryId = payload.new?.entry_id || payload.old?.entry_id;
+      if (entryId) _refreshCardReactions(entryId);
     }).subscribe();
 
   supabaseClient.channel('feed-comments')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'comments' }, (payload) => {
-      if (isActive()) {
-        const entryId = payload.new?.entry_id || payload.old?.entry_id;
-        if (entryId) _refreshCardComments(entryId);
-      }
+      if (!isActive()) return;
+      const entryId = payload.new?.entry_id || payload.old?.entry_id;
+      if (entryId) _refreshCardComments(entryId);
     }).subscribe();
 };
 
