@@ -1,0 +1,175 @@
+/* ============================================
+   SOCIAL — feed, stories, perfil, notificações,
+   navegação no celular
+   ============================================ */
+
+button.story-open, .family-strip button, .photo-grid button, .notif-item, .entry-author.link {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left;
+}
+.avatar-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.entry-avatar, .comment-avatar, .comment-self-avatar, .contact-avatar,
+.member-avatar, .message-avatar { overflow: hidden; flex-shrink: 0; }
+
+/* ---- Feed ---- */
+#feedView, #profileView { max-width: 600px; margin: 0 auto; }
+#feedView .entries-grid { display: flex; flex-direction: column; gap: 1.5rem; }
+.social-card.post { padding: 0; }
+.social-card.post:hover { transform: none; }
+.post .entry-header { padding: .75rem 1rem; margin: 0; }
+.entry-author.link { padding: 0; }
+.post-delete { background: none; border: 0; cursor: pointer; font-size: 1rem; padding: .6rem; opacity: .7; }
+.post-delete:hover { opacity: 1; }
+.carousel-wrap { position: relative; background: #000; }
+.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.carousel::-webkit-scrollbar { display: none; }
+.carousel > * {
+  flex: 0 0 100%; width: 100%; min-width: 0; aspect-ratio: 4 / 5; max-height: 75vh;
+  object-fit: contain; scroll-snap-align: center; scroll-snap-stop: always; cursor: pointer;
+}
+.carousel-count {
+  position: absolute; top: .75rem; right: .75rem; padding: .15rem .6rem; border-radius: 99px;
+  background: rgba(0,0,0,.65); color: #fff; font-size: .75rem; pointer-events: none;
+}
+.post .social-bar { border: 0; margin: 0; padding: .6rem 1rem .25rem; }
+.post .entry-content { padding: .25rem 1rem .9rem; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post.text-only .entry-content { font-size: 1.2rem; line-height: 1.5; padding: .5rem 1rem 1rem; }
+.post .comments-section { margin: 0; padding: .75rem 1rem 1rem; }
+.post.highlight { outline: 3px solid var(--primary-color); }
+.emoji-picker { max-width: calc(100vw - 3rem); }
+
+/* ---- Stories ---- */
+.stories-bar { display: flex; gap: 1rem; overflow-x: auto; padding: .25rem .25rem 1rem; margin-bottom: .5rem; scrollbar-width: none; }
+.stories-bar::-webkit-scrollbar { display: none; }
+.stories-bar.busy { opacity: .5; pointer-events: none; }
+.story-item { flex: 0 0 72px; text-align: center; }
+.story-ring { position: relative; width: 72px; height: 72px; padding: 3px; border-radius: 50%; background: var(--border-color); }
+.story-ring.new { background: var(--primary-color); }
+.story-open { display: block; width: 100%; height: 100%; padding: 0; border-radius: 50%; }
+.story-avatar {
+  width: 100%; height: 100%; border-radius: 50%; overflow: hidden; border: 3px solid var(--bg-color);
+  display: flex; align-items: center; justify-content: center; background: var(--bg-secondary); font-weight: 700;
+}
+.story-add {
+  position: absolute; right: -4px; bottom: -4px; width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  border: 3px solid var(--bg-color); background: var(--primary-color); color: #fff; font-weight: 700; line-height: 1;
+}
+.story-name { display: block; margin-top: .35rem; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#storyViewer { position: fixed; inset: 0; z-index: 3000; background: #000; color: #fff; display: flex; justify-content: center; }
+.story-stage { position: relative; width: 100%; max-width: 480px; height: 100%; }
+.story-media { width: 100%; height: 100%; object-fit: contain; }
+.story-progress { position: absolute; z-index: 3; top: 8px; left: 8px; right: 8px; display: flex; gap: 4px; }
+.story-progress span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.35); overflow: hidden; }
+.story-progress i { display: block; height: 100%; width: 0; background: #fff; }
+.story-progress .done i { width: 100%; }
+@keyframes storyFill { to { width: 100%; } }
+.story-head {
+  position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: .6rem;
+  padding: 20px 8px 24px 12px; background: linear-gradient(rgba(0,0,0,.6), transparent); font-size: .9rem;
+}
+.story-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-head span { opacity: .8; flex: 1; white-space: nowrap; }
+.story-head button { width: 44px; height: 44px; background: none; border: 0; color: #fff; font-size: 1.2rem; cursor: pointer; }
+.story-nav { position: absolute; z-index: 2; top: 0; bottom: 0; background: none; border: 0; cursor: pointer; }
+.story-nav.prev { left: 0; width: 35%; }
+.story-nav.next { right: 0; width: 65%; }
+.story-caption {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 2.5rem 1.25rem 2rem; text-align: center;
+  background: linear-gradient(transparent, rgba(0,0,0,.75)); overflow-wrap: anywhere;
+}
+
+/* ---- Perfil ---- */
+.family-strip { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: 1rem; }
+.family-strip button { flex: 0 0 auto; display: flex; align-items: center; gap: .5rem; padding: .35rem .9rem .35rem .35rem; border: 1px solid var(--border-color); border-radius: 99px; }
+.family-strip button.active { border-color: var(--primary-color); }
+.family-strip .entry-avatar { width: 32px; height: 32px; font-size: .75rem; }
+.profile-head { display: flex; align-items: center; gap: 1.5rem; margin: .5rem 0 1.5rem; }
+.profile-head h1 { font-size: 1.4rem; line-height: 1.2; overflow-wrap: anywhere; }
+.profile-avatar {
+  width: 104px; height: 104px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: flex; align-items: center;
+  justify-content: center; background: var(--primary-color); color: #fff; font-size: 2rem; font-weight: 700;
+}
+.profile-user { color: var(--text-secondary); }
+.profile-stats { margin: .4rem 0 .6rem; font-size: .9rem; }
+.profile-head .btn-secondary { width: auto; padding: .45rem .9rem; font-size: .85rem; margin: 0 .25rem .25rem 0; }
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.photo-grid button { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; background: var(--bg-secondary); }
+.photo-grid img, .photo-grid video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile-tag { position: absolute; top: 6px; right: 6px; padding: 0 .4rem; border-radius: 99px; background: rgba(0,0,0,.65); color: #fff; font-size: .7rem; }
+
+/* ---- Notificações ---- */
+#notificationsPanel {
+  display: none; position: fixed; z-index: 150; top: 72px; right: 1rem; width: 360px; max-width: calc(100vw - 2rem);
+  max-height: 70vh; overflow-y: auto; padding: .5rem; border-radius: 12px;
+  background: var(--bg-secondary); border: 1px solid var(--border-color); box-shadow: 0 12px 32px rgba(0,0,0,.35);
+}
+#notificationsPanel.active { display: block; }
+#notificationsPanel h2 { font-size: 1rem; padding: .5rem; }
+.notif-item { display: flex; gap: .75rem; align-items: center; width: 100%; padding: .6rem .5rem; border-radius: 8px; font-size: .9rem; overflow-wrap: anywhere; }
+.notif-item:hover { background: var(--bg-color); }
+.notif-item.unread { box-shadow: inset 3px 0 0 var(--primary-color); }
+.notif-item span { min-width: 0; }
+.notif-item small { display: block; color: var(--text-secondary); }
+
+.chat-notice { margin: .75rem 1.5rem 0; padding: .5rem .75rem; border-radius: 8px; font-size: .85rem; background: var(--bg-secondary); border: 1px solid var(--border-color); }
+
+/* ---- Navegação no celular ---- */
+#navMenu, .bottom-nav, .sidebar-backdrop { display: none; }
+:where(button, a):focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+@media (max-width: 768px) {
+  #navMenu { display: inline-flex; }
+  .top-nav { padding: .6rem .75rem; }
+  .nav-actions { gap: .25rem; }
+  .nav-brand { min-width: 0; }
+  .nav-brand svg { display: none; }
+  #navUsername { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidebar { top: 0; bottom: 0; height: auto; width: 260px; z-index: 210; padding-top: 1rem; }
+  .sidebar-backdrop.active { display: block; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.5); }
+  .main-content { min-width: 0; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .bottom-nav {
+    display: flex; position: fixed; z-index: 100; left: 0; right: 0; bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom); background: var(--bg-secondary); border-top: 1px solid var(--border-color);
+  }
+  .bottom-nav button {
+    position: relative; flex: 1; min-height: 56px; background: none; border: 0; cursor: pointer;
+    font: inherit; font-size: .68rem; color: var(--text-secondary);
+  }
+  .bottom-nav button > span:first-child { display: block; font-size: 1.3rem; line-height: 1.2; }
+  .bottom-nav button.active { color: var(--primary-color); font-weight: 700; }
+  .bottom-nav .unread-badge { position: absolute; top: 4px; left: 55%; margin: 0; }
+  #btnShareEntry { display: none; }
+  #feedView .view-header { margin-bottom: .75rem; }
+  #feedView .view-header h1 { font-size: 1.15rem; }
+  #feedView .entries-grid { margin: 0 -1rem; gap: .75rem; }
+  .post { border-left: 0; border-right: 0; border-radius: 0; }
+  #feedView .stories-bar { margin-right: -1rem; }
+  .profile-head { gap: 1rem; }
+  .profile-avatar { width: 84px; height: 84px; }
+  .photo-grid { margin: 0 -1rem; }
+  .chat-layout { height: calc(100dvh - 160px); }
+}
+@media (prefers-reduced-motion: reduce) { .post { transition: none; } }
+
+/* ---- Chat ---- */
+#chatView:not(.two-panel) .chat-layout { display: flex; }
+.chat-messages-panel { min-width: 0; }
+#chatTitle { overflow-wrap: anywhere; }
+.chat-input-form input {
+  min-width: 0; padding: .7rem .9rem; border-radius: 8px; font: inherit;
+  background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color);
+}
+@media (max-width: 768px) {
+  #chatView:not(.two-panel) .chat-layout { flex-direction: column; }
+  .chat-contacts-header, .chat-contact-list .contact-section-label { display: none; }
+  .chat-contacts-panel { flex-shrink: 0; }
+  .chat-contact { flex-shrink: 0; width: 84px; }
+  .chat-contact .contact-info { display: block; width: 100%; }
+  .chat-contact .contact-name { font-size: .72rem !important; }
+  .chat-contact .contact-username { display: none; }
+  #chatView .view-header { padding: .75rem 1rem 0 !important; margin: 0; }
+  #chatTitle { font-size: 1.05rem; }
+  .chat-notice { margin: .5rem 1rem 0; }
+  .chat-messages-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .chat-messages-panel .chat-container { flex: 1; min-height: 0; height: auto; }
+}

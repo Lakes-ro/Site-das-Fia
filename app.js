@@ -71,15 +71,12 @@ const initApp = async () => {
     setupMenu();
     _initSecretAccess();
 
-    if (currentProfile.role === 'pai') {
-      switchView('feed');
-    } else {
-      await loadMyEntries(); // _checkMemories é chamado dentro de loadMyEntries
-    }
+    switchView('feed');
 
     subscribeToFeed();
     subscribeToChatMessages(user.id);
     await updateUnreadCount();
+    await initSocial(user.id);
 
     // Toggle dark/light mode
     _initThemeToggle();
@@ -99,18 +96,18 @@ const initApp = async () => {
 const setupMenu = () => {
   const adminMenu     = document.getElementById('adminMenu');
   const chatMenuLabel = document.getElementById('chatMenuLabel');
-  const myDiaryItem   = document.querySelector('[data-view="my-space"]');
+  const myDiaryItems  = document.querySelectorAll('[data-view="my-space"]');
 
   if (currentProfile?.role === 'pai') {
     // Painel do pai COMPLETAMENTE oculto do menu
     // Acesso apenas pelo toque secreto no logo (3x)
     if (adminMenu)     adminMenu.style.display = 'none';
     if (chatMenuLabel) chatMenuLabel.textContent = 'Chat';
-    if (myDiaryItem)   myDiaryItem.style.display = 'none';
+    myDiaryItems.forEach(i => { i.style.display = 'none'; });
   } else {
     if (adminMenu)     adminMenu.style.display = 'none';
     if (chatMenuLabel) chatMenuLabel.textContent = 'Chat';
-    if (myDiaryItem)   myDiaryItem.style.display = 'flex';
+    myDiaryItems.forEach(i => { i.style.display = ''; });
   }
 };
 
@@ -182,17 +179,42 @@ document.querySelector('.sidebar-menu')?.addEventListener('click', (e) => {
   if (!item) return;
   e.preventDefault();
   const viewName = item.getAttribute('data-view');
-  if (viewName) switchView(viewName);
+  if (viewName) _goTo(viewName);
 });
 
-const switchView = (viewName) => {
-  document.querySelectorAll('.menu-item').forEach(i => i.classList.remove('active'));
-  document.querySelector(`[data-view="${viewName}"]`)?.classList.add('active');
+document.querySelector('.bottom-nav')?.addEventListener('click', (e) => {
+  const item = e.target.closest('[data-view]');
+  if (item) _goTo(item.getAttribute('data-view'));
+});
+
+document.getElementById('bottomNewPost')?.addEventListener('click', () => {
+  document.getElementById('btnShareEntry')?.click();
+});
+
+const _toggleSidebar = (open) => {
+  document.querySelector('.sidebar')?.classList.toggle('active', open);
+  document.querySelector('.sidebar-backdrop')?.classList.toggle('active', open);
+};
+document.getElementById('navMenu')?.addEventListener('click', () => _toggleSidebar(true));
+document.querySelector('.sidebar-backdrop')?.addEventListener('click', () => _toggleSidebar(false));
+
+// Navegação pelo menu: "Perfil" abre sempre o próprio
+const _goTo = (viewName) => {
+  if (viewName === 'profile') _profileUserId = null;
+  _toggleSidebar(false);
+  switchView(viewName);
+};
+
+const switchView = (viewName, { skipLoad = false } = {}) => {
+  document.querySelectorAll('[data-view]').forEach(i =>
+    i.classList.toggle('active', i.getAttribute('data-view') === viewName));
+  window.scrollTo(0, 0);
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
 
   const actions = {
     'my-space':   () => { showView('mySpaceView');  loadMyEntries(); },
-    'feed':       () => { showView('feedView');     loadFeed(); },
+    'feed':       () => { showView('feedView');     if (!skipLoad) loadFeed(); },
+    'profile':    () => { showView('profileView');  loadProfileView(); },
     'chat':       () => { showView('chatView');     initChatView(); },
     'birthdays':  () => { showView('birthdaysView'); loadBirthdays(); },
     'timecapsule':() => { showView('timecapsuleView'); loadTimeCapsules(); },
@@ -431,7 +453,7 @@ const loadAdminPanel = async () => {
   try {
     const { data: members, error: membersError } = await supabaseClient
       .from('profiles')
-      .select('id, full_name, username, role')
+      .select('id, full_name, username, role, avatar_url')
       .order('role', { ascending: false })
       .order('full_name', { ascending: true });
 
@@ -444,10 +466,9 @@ const loadAdminPanel = async () => {
         ${members.length} membro(s) — ${totalFilhas} filha(s)
       </p>
       ${members.map(m => {
-        const initials = m.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
         return `
           <div class="family-member">
-            <div class="member-avatar">${sanitize(initials)}</div>
+            ${avatarHtml(m, 'member-avatar')}
             <div class="member-info">
               <div class="member-name">${sanitize(m.full_name || '—')}</div>
               <div class="member-username">@${sanitize(m.username || '—')}</div>
@@ -482,10 +503,6 @@ document.getElementById('navLogout')?.addEventListener('click', async () => {
   try { await supabaseClient.auth.signOut(); } finally {
     window.location.href = 'index.html';
   }
-});
-
-document.getElementById('navNotifications')?.addEventListener('click', () => {
-  switchView('chat');
 });
 
 document.addEventListener('DOMContentLoaded', initApp);

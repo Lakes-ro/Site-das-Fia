@@ -94,6 +94,27 @@ const uploadMedia = async (file) => {
   return publicUrl;
 };
 
+// Remove do armazenamento um arquivo enviado pela própria pessoa
+const removeMedia = async (url) => {
+  const path = (url || '').split('/family-media/')[1];
+  if (!path) return true;
+  const { error } = await supabaseClient.storage
+    .from('family-media').remove([decodeURIComponent(path.split('?')[0])]);
+  if (error) console.warn('Arquivo não removido:', error.message);
+  return !error;
+};
+
+// ============================================
+// AVATAR — foto de perfil ou iniciais
+// ============================================
+
+const avatarHtml = (profile, className) => {
+  const initials = (profile?.full_name || '?').trim().split(/\s+/).map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  return `<div class="${className}">${profile?.avatar_url
+    ? `<img class="avatar-img" src="${sanitize(profile.avatar_url)}" alt="">`
+    : sanitize(initials)}</div>`;
+};
+
 // ============================================
 // EXPORTAR PARA USO GLOBAL
 // ============================================
@@ -105,3 +126,5 @@ window.getProfile        = getProfile;
 window.clearProfileCache = clearProfileCache;
 window.invalidateProfile = invalidateProfile;
 window.uploadMedia       = uploadMedia;
+window.removeMedia       = removeMedia;
+window.avatarHtml        = avatarHtml;

@@ -2,14 +2,16 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Meu Espaço</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="social.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0F172A">
 </head>
 <body>
   <nav class="top-nav">
+    <button id="navMenu" class="icon-btn" title="Menu" aria-label="Menu">☰</button>
     <div class="nav-brand" style="cursor:pointer" title="">
       <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
         <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="2"/>
@@ -19,7 +21,7 @@
     </div>
     <div class="nav-actions">
       <button id="navThemeToggle" class="icon-btn" title="Alternar tema">🌙</button>
-      <button id="navNotifications" class="icon-btn" title="Notificações">
+      <button id="navNotifications" class="icon-btn" title="Curtidas e comentários">
         <span class="notification-badge" style="display:none;">0</span>🔔
       </button>
       <button id="navSettings" class="icon-btn" title="Personalizar">⚙️</button>
@@ -27,14 +29,23 @@
     </div>
   </nav>
 
+  <div id="notificationsPanel">
+    <h2>Curtidas e comentários</h2>
+    <div id="notificationsList"></div>
+  </div>
+
+  <div class="sidebar-backdrop"></div>
   <div class="app-container">
     <aside class="sidebar">
       <div class="sidebar-menu">
-        <a href="#" data-view="my-space" class="menu-item active">
-          <span class="icon">📔</span><span>Meu Diário</span>
-        </a>
-        <a href="#" data-view="feed" class="menu-item">
+        <a href="#" data-view="feed" class="menu-item active">
           <span class="icon">🌟</span><span>6º Espaço</span>
+        </a>
+        <a href="#" data-view="profile" class="menu-item">
+          <span class="icon">👤</span><span>Perfil</span>
+        </a>
+        <a href="#" data-view="my-space" class="menu-item">
+          <span class="icon">📔</span><span>Meu Diário</span>
         </a>
         <a href="#" data-view="chat" class="menu-item" id="chatMenuItem">
           <span class="icon">💬</span>
@@ -59,7 +70,7 @@
     <main class="main-content">
 
       <!-- Meu Diário -->
-      <div id="mySpaceView" class="view active">
+      <div id="mySpaceView" class="view">
         <header class="view-header">
           <h1>Meu Diário Privado</h1>
           <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;">
@@ -77,12 +88,20 @@
       </div>
 
       <!-- 6º Espaço -->
-      <div id="feedView" class="view">
+      <div id="feedView" class="view active">
         <header class="view-header">
           <h1>6º Espaço — Feed da Família</h1>
           <button id="btnShareEntry" class="btn-primary" style="width:auto;">📤 Compartilhar</button>
         </header>
+        <div id="storiesBar" class="stories-bar"></div>
+        <input type="file" id="storyInput" accept="image/*,video/*" hidden>
         <div id="feedList" class="entries-grid"></div>
+      </div>
+
+      <!-- Perfil -->
+      <div id="profileView" class="view">
+        <input type="file" id="avatarInput" accept="image/*" hidden>
+        <div id="profileContent"></div>
       </div>
 
       <!-- Chat -->
@@ -96,6 +115,7 @@
             <header class="view-header" style="padding:1.5rem 1.5rem 0;">
               <h1 id="chatTitle">Chat</h1>
             </header>
+            <div id="chatNotice" class="chat-notice" style="display:none;"></div>
             <div class="chat-container">
               <div id="chatMessages" class="chat-messages"></div>
               <form id="chatForm" class="chat-input-form">
@@ -143,6 +163,15 @@
     </main>
   </div>
 
+  <!-- Barra de navegação do celular -->
+  <nav class="bottom-nav" aria-label="Navegação">
+    <button data-view="feed" class="active"><span>🏠</span>Feed</button>
+    <button data-view="chat"><span>💬</span>Chat<span class="unread-badge" style="display:none;">0</span></button>
+    <button id="bottomNewPost"><span>➕</span>Postar</button>
+    <button data-view="my-space"><span>📔</span>Diário</button>
+    <button data-view="profile"><span>👤</span>Perfil</button>
+  </nav>
+
   <!-- Modal: Nova/Editar Entrada -->
   <div id="entryModal" class="modal">
     <div class="modal-content">
@@ -153,7 +182,7 @@
       <form id="entryForm">
         <div class="form-group">
           <label for="entryContent">Conteúdo</label>
-          <textarea id="entryContent" rows="8" required placeholder="Escreva seus pensamentos..."></textarea>
+          <textarea id="entryContent" rows="8" placeholder="Escreva seus pensamentos..."></textarea>
         </div>
         <div class="form-group">
           <label>
@@ -216,6 +245,7 @@
   <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <script src="supabase-client.js"></script>
   <script src="theme.js"></script>
+  <script src="social.js"></script>
   <script src="diary.js"></script>
   <script src="feed.js"></script>
   <script src="chat.js"></script>

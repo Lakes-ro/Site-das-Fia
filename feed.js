@@ -5,17 +5,16 @@
 
 let _currentUserId   = null;
 let _currentUserRole = null;
-let _currentUserName = null;
+let _currentProfile  = null;
 
 const EMOJIS = ['❤️','😂','😮','😢','🔥','👏'];
 
 const _initFeedIdentity = async () => {
-  if (_currentUserId) return;
   const user    = await getUser();
-  const profile = await getProfile(user.id);
+  const profile = await getProfile(user.id); // em cache; muda quando a foto é trocada
   _currentUserId   = user.id;
   _currentUserRole = profile.role;
-  _currentUserName = profile.full_name || profile.username || 'Você';
+  _currentProfile  = profile;
 };
 
 // ============================================
@@ -23,101 +22,81 @@ const _initFeedIdentity = async () => {
 // ============================================
 
 const _renderMedia = (entry) => {
-  if (!entry.media_urls?.length) return '';
-  const items = entry.media_urls.map((url, i) => {
+  const urls = entry.media_urls || [];
+  if (!urls.length) return '';
+  const items = urls.map((url, i) => {
     const safeUrl = sanitize(url);
-    const isVideo = /\.(mp4|webm|mov|ogg)(\?|$)/i.test(url);
-    return isVideo
-      ? `<video class="media-thumb" controls preload="metadata" playsinline>
-           <source src="${safeUrl}">
-         </video>`
-      : `<img src="${safeUrl}" alt="Foto ${i+1}" class="media-thumb"
-             loading="lazy" onclick="openLightbox(this.src)" title="Clique para ampliar">`;
-  });
-  const gridClass = entry.media_urls.length === 1 ? 'media-grid-1'
-                  : entry.media_urls.length === 2 ? 'media-grid-2' : 'media-grid-3';
-  return `<div class="media-grid ${gridClass}">${items.join('')}</div>`;
+    return _isVideoUrl(url)
+      ? `<video controls preload="metadata" playsinline src="${safeUrl}"></video>`
+      : `<img src="${safeUrl}" alt="Foto ${i + 1}" loading="lazy" onclick="openLightbox(this.src)">`;
+  }).join('');
+  return `
+    <div class="carousel-wrap">
+      <div class="carousel" onscroll="updateCarousel(this)">${items}</div>
+      ${urls.length > 1 ? `<span class="carousel-count">1/${urls.length}</span>` : ''}
+    </div>`;
+};
+
+window.updateCarousel = (el) => {
+  const count = el.parentElement.querySelector('.carousel-count');
+  if (count) count.textContent = `${Math.round(el.scrollLeft / el.clientWidth) + 1}/${el.children.length}`;
 };
 
 // ============================================
-// CARD DO FEED — Fix #1
+// CARD DO FEED
 // ============================================
 
 const createFeedCard = (entry, reactions, comments, userEmoji) => {
-  const profile = entry.profiles;
-  const date    = new Date(entry.created_at).toLocaleDateString('pt-BR', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
-
-  // FIX #1: sanitize em todos os campos de texto livre
-  const safeName    = sanitize(profile?.full_name || 'Anônimo');
-  const safeContent = sanitize(entry.content);
-  const initials    = (profile?.full_name || '?').split(' ').map(n => n[0]).join('').toUpperCase();
-
+  const profile      = entry.profiles;
+  const isMine       = entry.user_id === _currentUserId;
   const commentCount = comments?.length || 0;
   const emojiCounts  = {};
   (reactions || []).forEach(r => { emojiCounts[r.emoji] = (emojiCounts[r.emoji] || 0) + 1; });
   const totalReactions = reactions?.length || 0;
 
-  const showPrivateBadge = _currentUserRole === 'pai' && !entry.is_shared;
-  const badgeClass = showPrivateBadge ? 'private' : 'shared';
-  const badgeText  = showPrivateBadge ? '🔒 Privado' : '🌟 Compartilhado';
-
-  const commentsHtml = (comments || []).map(c => _renderComment(c)).join('');
-
-  const selfInitials = _currentUserName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-
   return `
-    <div class="entry-card social-card" data-entry-id="${entry.id}">
+    <div class="entry-card social-card post ${entry.media_urls?.length ? '' : 'text-only'}" data-entry-id="${entry.id}">
       <div class="entry-header">
-        <div class="entry-author">
-          <div class="entry-avatar">${sanitize(initials)}</div>
-          <div class="entry-meta">
-            <div class="entry-name">${safeName}</div>
-            <div class="entry-date">${date}</div>
-          </div>
-        </div>
-        <span class="entry-badge ${badgeClass}">${badgeText}</span>
+        <button class="entry-author link" onclick="openProfile('${entry.user_id}')">
+          ${avatarHtml(profile, 'entry-avatar')}
+          <span class="entry-meta">
+            <span class="entry-name">${sanitize(profile?.full_name || 'Anônimo')}</span>
+            <span class="entry-date">${_timeAgo(entry.created_at)}</span>
+          </span>
+        </button>
+        ${isMine ? `<button class="post-delete" onclick="deleteEntry('${entry.id}')" aria-label="Excluir publicação">🗑️</button>` : ''}
       </div>
 
-      <div class="entry-content">${safeContent}</div>
       ${_renderMedia(entry)}
 
       <div class="social-bar">
         <div class="reactions-bar">
           ${Object.entries(emojiCounts).map(([emoji, count]) => `
             <span class="reaction-chip ${userEmoji === emoji ? 'mine' : ''}"
-                  onclick="toggleReaction('${entry.id}','${emoji}')">
-              ${emoji} ${count}
-            </span>`).join('')}
+                  onclick="toggleReaction('${entry.id}','${sanitize(emoji)}')">${sanitize(emoji)} ${count}</span>`).join('')}
           <div class="emoji-picker-wrap">
-            <button class="social-btn emoji-trigger"
-                    onclick="toggleEmojiPicker('${entry.id}')">
-              ${userEmoji || '🤍'} ${totalReactions > 0 ? totalReactions : ''}
+            <button class="social-btn emoji-trigger" onclick="toggleEmojiPicker('${entry.id}')" aria-label="Reagir">
+              ${sanitize(userEmoji || '🤍')} ${totalReactions > 0 ? totalReactions : ''}
             </button>
             <div class="emoji-picker" id="emoji-picker-${entry.id}" style="display:none;">
               ${EMOJIS.map(e => `
                 <button class="emoji-opt ${userEmoji === e ? 'selected' : ''}"
-                        onclick="toggleReaction('${entry.id}','${e}')">
-                  ${e}
-                </button>`).join('')}
+                        onclick="toggleReaction('${entry.id}','${e}')">${e}</button>`).join('')}
             </div>
           </div>
-          <button class="social-btn comment-toggle-btn"
-                  onclick="toggleComments('${entry.id}')">
+          <button class="social-btn comment-toggle-btn" onclick="toggleComments('${entry.id}')" aria-label="Comentários">
             💬 <span>${commentCount > 0 ? commentCount : ''}</span>
           </button>
         </div>
       </div>
 
+      ${entry.content ? `<div class="entry-content">${sanitize(entry.content)}</div>` : ''}
+
       <div class="comments-section" id="comments-${entry.id}" style="display:none;">
-        <div class="comments-list" id="comments-list-${entry.id}">
-          ${commentsHtml}
-        </div>
+        <div class="comments-list" id="comments-list-${entry.id}">${(comments || []).map(_renderComment).join('')}</div>
         <div class="comment-form">
           <div class="comment-input-row">
-            <div class="comment-self-avatar">${sanitize(selfInitials)}</div>
+            ${avatarHtml(_currentProfile, 'comment-self-avatar')}
             <input type="text" class="comment-input" id="comment-input-${entry.id}"
               placeholder="Escreva um comentário..." maxlength="1000"
               onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitComment('${entry.id}')}">
@@ -133,7 +112,6 @@ const _renderComment = (c) => {
   // FIX #1: sanitize em nome e conteúdo do comentário
   const safeName    = sanitize(c.profiles?.full_name || 'Anônimo');
   const safeContent = sanitize(c.content);
-  const initials    = (c.profiles?.full_name || '?').split(' ').map(n => n[0]).join('').toUpperCase();
   const time        = new Date(c.created_at).toLocaleTimeString('pt-BR', {
     hour: '2-digit', minute: '2-digit'
   });
@@ -141,7 +119,7 @@ const _renderComment = (c) => {
 
   return `
     <div class="comment-item" data-comment-id="${c.id}">
-      <div class="comment-avatar">${sanitize(initials)}</div>
+      ${avatarHtml(c.profiles, 'comment-avatar')}
       <div class="comment-body">
         <div class="comment-author">
           ${safeName} <span class="comment-time">${time}</span>
@@ -164,6 +142,7 @@ const loadFeed = async () => {
   const feedList = document.getElementById('feedList');
   if (!feedList) return;
   feedList.innerHTML = '<div class="loading">Carregando feed...</div>';
+  loadStories();
 
   try {
     await _initFeedIdentity();
@@ -171,6 +150,7 @@ const loadFeed = async () => {
     const { data: entries, error: entriesError } = await supabaseClient
       .from('entries')
       .select('*, profiles:user_id(username, full_name, avatar_url)')
+      .eq('is_shared', true) // o feed mostra só o que foi compartilhado
       .order('created_at', { ascending: false });
 
     if (entriesError) throw entriesError;
@@ -191,7 +171,7 @@ const loadFeed = async () => {
         .select('id, entry_id, user_id, emoji')
         .in('entry_id', entryIds),
       supabaseClient.from('comments')
-        .select('id, entry_id, user_id, content, created_at, profiles:user_id(full_name)')
+        .select('id, entry_id, user_id, content, created_at, profiles:user_id(full_name, avatar_url)')
         .in('entry_id', entryIds)
         .order('created_at', { ascending: true })
     ]);
@@ -269,7 +249,7 @@ const _refreshCardReactions = async (entryId) => {
   const { data: reactions } = await supabaseClient
     .from('reactions').select('id, user_id, emoji').eq('entry_id', entryId);
 
-  const card = document.querySelector(`[data-entry-id="${entryId}"]`);
+  const card = document.querySelector(`.social-card[data-entry-id="${entryId}"]`);
   if (!card) return;
 
   const myReaction     = (reactions || []).find(r => r.user_id === _currentUserId);
@@ -347,11 +327,11 @@ const _refreshCardComments = async (entryId) => {
 
   const { data: comments } = await supabaseClient
     .from('comments')
-    .select('id, entry_id, user_id, content, created_at, profiles:user_id(full_name)')
+    .select('id, entry_id, user_id, content, created_at, profiles:user_id(full_name, avatar_url)')
     .eq('entry_id', entryId)
     .order('created_at', { ascending: true });
 
-  const card       = document.querySelector(`[data-entry-id="${entryId}"]`);
+  const card       = document.querySelector(`.social-card[data-entry-id="${entryId}"]`);
   const commentBtn = card?.querySelector('.comment-toggle-btn span');
   if (commentBtn) commentBtn.textContent = comments?.length || '';
 

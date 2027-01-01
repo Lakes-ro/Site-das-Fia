@@ -4,10 +4,11 @@
 // Modelos de conversa:
 //   filha ↔ pai    — direto, como antes
 //   filha ↔ filha  — via tabela conversations
-//   pai (observador) — vê TODAS as conversas via RLS
+//   pai (observador) — lê as conversas entre filhas
 //
-// O pai não participa das conversas entre filhas,
-// apenas lê. As filhas não sabem disso.
+// As filhas são avisadas: antes da primeira conversa
+// confirmam o aviso, e ele fica fixo no chat. O banco só
+// libera ao pai o que foi escrito depois que as duas viram.
 // ============================================
 
 let chatWithUserId     = null;  // ID do outro participante visível
@@ -24,7 +25,6 @@ const createMessageBubble = (message, currentUserId) => {
   // No modo observador, o pai nunca enviou nada — tudo é "received"
   const isSent   = !isPaiObserving && message.from_user_id === currentUserId;
   const profile  = message.from_profile;
-  const initials = profile?.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
   const time     = new Date(message.created_at).toLocaleTimeString('pt-BR', {
     hour: '2-digit', minute: '2-digit'
   });
@@ -35,7 +35,7 @@ const createMessageBubble = (message, currentUserId) => {
 
   return `
     <div class="message ${isSent ? 'sent' : 'received'} ${isPaiObserving ? 'observer-mode' : ''}">
-      <div class="message-avatar">${sanitize(initials)}</div>
+      ${avatarHtml(profile, 'message-avatar')}
       <div class="message-content">
         ${nameLabel}
         <div class="message-text">${sanitize(message.content)}</div>
@@ -73,14 +73,13 @@ const renderContactList = async (daughters, currentUserId) => {
   // Seção: conversas diretas com o pai
   html += `<div class="contact-section-label">💬 Chat com Filhas</div>`;
   html += daughters.map(contact => {
-    const initials = contact.full_name?.split(' ').map(n => n[0]).join('').toUpperCase() || '?';
     const unread   = unreadMap[contact.id] || 0;
     const isActive = !chatIsPaiObserver && contact.id === chatWithUserId;
     return `
       <div class="chat-contact ${isActive ? 'active' : ''}"
            data-user-id="${contact.id}"
            onclick="selectContact('${contact.id}')">
-        <div class="contact-avatar">${sanitize(initials)}</div>
+        ${avatarHtml(contact, 'contact-avatar')}
         <div class="contact-info">
           <div class="contact-name">${sanitize(contact.full_name)}</div>
           <div class="contact-username">@${sanitize(contact.username || '—')}</div>
@@ -95,19 +94,20 @@ const renderContactList = async (daughters, currentUserId) => {
     html += convs.map(conv => {
       const nameA    = sanitize(conv.profiles_a?.full_name || '?');
       const nameB    = sanitize(conv.profiles_b?.full_name || '?');
-      const initA    = nameA.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,1);
-      const initB    = nameB.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,1);
+      const initA    = sanitize((conv.profiles_a?.full_name || '?')[0].toUpperCase());
+      const initB    = sanitize((conv.profiles_b?.full_name || '?')[0].toUpperCase());
       const isActive = chatIsPaiObserver && chatConversationId === conv.id;
       return `
         <div class="chat-contact conv-observer ${isActive ? 'active' : ''}"
              data-conv-id="${conv.id}"
-             onclick="selectConversation('${conv.id}','${nameA} & ${nameB}')">
+             data-label="${nameA} &amp; ${nameB}"
+             onclick="selectConversation(this.dataset.convId, this.dataset.label)">
           <div class="contact-avatar-double">
             <span>${initA}</span><span>${initB}</span>
           </div>
           <div class="contact-info">
             <div class="contact-name" style="font-size:0.85rem;">${nameA} & ${nameB}</div>
-            <div class="contact-username">conversa privada</div>
+            <div class="contact-username">entre irmãs</div>
           </div>
         </div>`;
     }).join('');
@@ -177,7 +177,7 @@ const _loadConversationMessages = async (convId, label) => {
 
   const { data: messages, error } = await supabaseClient
     .from('messages')
-    .select('*, from_profile:from_user_id(full_name, username)')
+    .select('*, from_profile:from_user_id(full_name, username, avatar_url)')
     .eq('conversation_id', convId)
     .order('created_at', { ascending: true });
 
@@ -212,6 +212,7 @@ const loadChat = async (otherUserId) => {
   chatWithUserId     = otherUserId;
   chatIsPaiObserver  = false;
   chatConversationId = null;
+  _setChatNotice('');
 
   if (chatForm) chatForm.style.display = 'flex';
 
@@ -226,7 +227,7 @@ const loadChat = async (otherUserId) => {
 
     const { data: messages, error } = await supabaseClient
       .from('messages')
-      .select('*, from_profile:from_user_id(username, full_name)')
+      .select('*, from_profile:from_user_id(full_name, username, avatar_url)')
       .or(
         `and(from_user_id.eq.${user.id},to_user_id.eq.${otherUserId}),` +
         `and(from_user_id.eq.${otherUserId},to_user_id.eq.${user.id})`
@@ -291,6 +292,28 @@ const _getOrCreateConversation = async (userIdA, userIdB) => {
   return created.id;
 };
 
+const SISTER_CHAT_NOTICE = '👨 O pai também pode ler as conversas entre irmãs.';
+
+const _setChatNotice = (text) => {
+  const el = document.getElementById('chatNotice');
+  if (!el) return;
+  el.textContent   = text || '';
+  el.style.display = text ? 'block' : 'none';
+};
+
+window.acceptChatNotice = async (otherUserId) => {
+  try {
+    const user = await getUser();
+    const { error } = await supabaseClient.from('profiles')
+      .update({ chat_notice_at: new Date().toISOString() }).eq('id', user.id);
+    if (error) throw error;
+    invalidateProfile(user.id);
+    await loadSisterChat(otherUserId);
+  } catch (error) {
+    alert('Erro: ' + error.message);
+  }
+};
+
 // Carrega chat entre filhas (para as próprias filhas)
 const loadSisterChat = async (otherUserId) => {
   const chatMessages = document.getElementById('chatMessages');
@@ -310,6 +333,22 @@ const loadSisterChat = async (otherUserId) => {
     ]);
 
     if (chatTitle) chatTitle.textContent = `Chat com ${otherProfile.full_name}`;
+    _setChatNotice(SISTER_CHAT_NOTICE);
+
+    // Primeira vez: ela precisa ver o aviso antes de escrever
+    const me = await getProfile(user.id);
+    if (!me.chat_notice_at) {
+      if (chatForm) chatForm.style.display = 'none';
+      chatMessages.innerHTML = `
+        <div class="empty-state">
+          <h3>Antes de começar</h3>
+          <p>As outras irmãs não veem esta conversa, mas o pai pode ler o que vocês escrevem aqui.</p>
+          <button class="btn-primary" style="width:auto;margin-top:1rem"
+                  onclick="acceptChatNotice('${otherUserId}')">Entendi</button>
+        </div>`;
+      return;
+    }
+
     chatMessages.innerHTML = '<div class="loading">Carregando...</div>';
 
     // Garante conversa criada
@@ -317,7 +356,7 @@ const loadSisterChat = async (otherUserId) => {
 
     const { data: messages, error } = await supabaseClient
       .from('messages')
-      .select('*, from_profile:from_user_id(full_name, username)')
+      .select('*, from_profile:from_user_id(full_name, username, avatar_url)')
       .eq('conversation_id', chatConversationId)
       .order('created_at', { ascending: true });
 
@@ -462,16 +501,11 @@ const updateUnreadCount = async () => {
 
     if (error) throw error;
 
-    const badge      = document.querySelector('.unread-badge');
-    const notifBadge = document.querySelector('.notification-badge');
-
-    if (count > 0) {
-      if (badge)      { badge.textContent = count;      badge.style.display = 'block'; }
-      if (notifBadge) { notifBadge.textContent = count; notifBadge.style.display = 'flex'; }
-    } else {
-      if (badge)      badge.style.display = 'none';
-      if (notifBadge) notifBadge.style.display = 'none';
-    }
+    // Há um contador no menu lateral e outro na barra do celular
+    document.querySelectorAll('.unread-badge').forEach(badge => {
+      badge.textContent   = count;
+      badge.style.display = count > 0 ? 'block' : 'none';
+    });
   } catch (error) {
     console.error('Erro no contador:', error);
   }
@@ -529,10 +563,9 @@ const loadChatSelector = async () => {
 
         let html = `<div class="contact-section-label">👨 Pai</div>`;
         if (pai) {
-          const initials = pai.full_name?.split(' ').map(n=>n[0]).join('').toUpperCase() || '?';
           html += `
             <div class="chat-contact active" data-user-id="${pai.id}" onclick="selectFilhaContact('${pai.id}','pai')">
-              <div class="contact-avatar">${sanitize(initials)}</div>
+              ${avatarHtml(pai, 'contact-avatar')}
               <div class="contact-info">
                 <div class="contact-name">${sanitize(pai.full_name)}</div>
                 <div class="contact-username">@${sanitize(pai.username || '—')}</div>
@@ -543,10 +576,9 @@ const loadChatSelector = async () => {
         if (sisters?.length) {
           html += `<div class="contact-section-label" style="margin-top:1rem;">👧 Irmãs</div>`;
           html += sisters.map(s => {
-            const initials = s.full_name?.split(' ').map(n=>n[0]).join('').toUpperCase() || '?';
             return `
               <div class="chat-contact" data-user-id="${s.id}" onclick="selectFilhaContact('${s.id}','filha')">
-                <div class="contact-avatar">${sanitize(initials)}</div>
+                ${avatarHtml(s, 'contact-avatar')}
                 <div class="contact-info">
                   <div class="contact-name">${sanitize(s.full_name)}</div>
                   <div class="contact-username">@${sanitize(s.username || '—')}</div>

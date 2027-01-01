@@ -5,6 +5,7 @@
 // ============================================
 
 let editingEntryId = null;
+let editingHasMedia = false;
 
 // ============================================
 // FRASES DO DIA
@@ -376,7 +377,11 @@ document.getElementById('entryForm')?.addEventListener('submit', async (e) => {
   const content   = document.getElementById('entryContent').value.trim();
   const isShared  = document.getElementById('entryIsShared').checked;
   const files     = Array.from(document.getElementById('entryMedia').files).slice(0, 5);
-  if (!content) return;
+  // Publicação só com foto é permitida; vazia, não
+  if (!content && !files.length && !(editingEntryId && editingHasMedia)) {
+    alert('Escreva algo ou escolha uma foto.');
+    return;
+  }
 
   const btn = e.target.querySelector('button[type="submit"]');
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
@@ -426,7 +431,8 @@ window.editEntry = async (entryId) => {
       .from('entries').select('*').eq('id', entryId).single();
     if (error) throw error;
 
-    editingEntryId = entryId;
+    editingEntryId  = entryId;
+    editingHasMedia = !!entry.media_urls?.length;
     document.getElementById('entryModalTitle').textContent = 'Editar Entrada';
     document.getElementById('entryContent').value = entry.content;
     document.getElementById('entryIsShared').checked = entry.is_shared;
