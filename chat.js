@@ -6,9 +6,9 @@
 //   filha ↔ filha  — via tabela conversations
 //   pai (observador) — lê as conversas entre filhas
 //
-// As filhas são avisadas: antes da primeira conversa
-// confirmam o aviso, e ele fica fixo no chat. O banco só
-// libera ao pai o que foi escrito depois que as duas viram.
+// As filhas são avisadas por um texto fixo no chat.
+// O banco libera ao pai só as mensagens de quem já
+// tinha esse aviso na tela (profiles.chat_notice_at).
 // ============================================
 
 let chatWithUserId     = null;  // ID do outro participante visível
@@ -301,19 +301,6 @@ const _setChatNotice = (text) => {
   el.style.display = text ? 'block' : 'none';
 };
 
-window.acceptChatNotice = async (otherUserId) => {
-  try {
-    const user = await getUser();
-    const { error } = await supabaseClient.from('profiles')
-      .update({ chat_notice_at: new Date().toISOString() }).eq('id', user.id);
-    if (error) throw error;
-    invalidateProfile(user.id);
-    await loadSisterChat(otherUserId);
-  } catch (error) {
-    alert('Erro: ' + error.message);
-  }
-};
-
 // Carrega chat entre filhas (para as próprias filhas)
 const loadSisterChat = async (otherUserId) => {
   const chatMessages = document.getElementById('chatMessages');
@@ -335,18 +322,13 @@ const loadSisterChat = async (otherUserId) => {
     if (chatTitle) chatTitle.textContent = `Chat com ${otherProfile.full_name}`;
     _setChatNotice(SISTER_CHAT_NOTICE);
 
-    // Primeira vez: ela precisa ver o aviso antes de escrever
+    // Registra que o aviso já apareceu para ela (a hora é definida pelo banco)
     const me = await getProfile(user.id);
     if (!me.chat_notice_at) {
-      if (chatForm) chatForm.style.display = 'none';
-      chatMessages.innerHTML = `
-        <div class="empty-state">
-          <h3>Antes de começar</h3>
-          <p>As outras irmãs não veem esta conversa, mas o pai pode ler o que vocês escrevem aqui.</p>
-          <button class="btn-primary" style="width:auto;margin-top:1rem"
-                  onclick="acceptChatNotice('${otherUserId}')">Entendi</button>
-        </div>`;
-      return;
+      const { error: noticeError } = await supabaseClient.from('profiles')
+        .update({ chat_notice_at: new Date().toISOString() }).eq('id', user.id);
+      if (noticeError) throw noticeError;
+      invalidateProfile(user.id);
     }
 
     chatMessages.innerHTML = '<div class="loading">Carregando...</div>';
