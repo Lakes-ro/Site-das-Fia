@@ -442,12 +442,37 @@ window.deleteCapsule = async (id) => {
 // PAINEL ADMIN (acesso secreto — título neutro)
 // ============================================
 
+const _renderReadingSwitch = (on) => {
+  const input = document.getElementById('sisterChatReading');
+  input.checked  = on;
+  input.disabled = false;
+  document.getElementById('sisterChatReadingHelp').textContent = on
+    ? 'Ligado: você lê em Chat, e elas veem o aviso na conversa.'
+    : 'Desligado: você não lê, e o aviso some. O que escreverem agora continua fechado se você ligar depois.';
+};
+
+const _loadReadingSwitch = async () => {
+  try { _renderReadingSwitch(await getSisterChatReading()); }
+  catch (error) { document.getElementById('sisterChatReadingHelp').textContent = 'Erro ao carregar: ' + error.message; }
+};
+
+document.getElementById('sisterChatReading')?.addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  e.target.disabled = true;
+  const { error } = await supabaseClient.from('app_settings')
+    .update({ sister_chat_reading: on }).eq('id', true);
+  if (error) alert('Erro ao salvar: ' + error.message);
+  _renderReadingSwitch(error ? !on : on);
+});
+
 const loadAdminPanel = async () => {
   if (currentProfile?.role !== 'pai') return;
 
   const familyMembersList = document.getElementById('familyMembersList');
   const allEntriesList    = document.getElementById('allEntriesList');
   if (!familyMembersList || !allEntriesList) return;
+
+  _loadReadingSwitch();
 
   familyMembersList.innerHTML = '<div class="loading">Carregando...</div>';
   allEntriesList.innerHTML    = '<div class="loading">Carregando...</div>';

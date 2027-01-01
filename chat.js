@@ -6,15 +6,16 @@
 //   filha ↔ filha  — via tabela conversations
 //   pai (observador) — lê as conversas entre filhas
 //
-// As filhas são avisadas por um texto fixo no chat.
-// O banco libera ao pai só as mensagens de quem já
-// tinha esse aviso na tela (profiles.chat_notice_at).
+// O pai liga ou desliga essa leitura no painel dele
+// (app_settings). Ligada, o aviso aparece no chat delas;
+// o banco só libera mensagens escritas com o aviso na tela.
 // ============================================
 
 let chatWithUserId     = null;  // ID do outro participante visível
 let chatConversationId = null;  // ID da conversa atual (filha↔filha)
 let chatIsPaiObserver  = false; // pai lendo conversa entre filhas
 let chatSubscription   = null;
+let chatNoticeShown    = false; // o aviso de leitura está na tela?
 
 // ============================================
 // RENDERIZAÇÃO
@@ -294,11 +295,19 @@ const _getOrCreateConversation = async (userIdA, userIdB) => {
 
 const SISTER_CHAT_NOTICE = 'O pai também pode ler as conversas entre irmãs.';
 
+const getSisterChatReading = async () => {
+  const { data, error } = await supabaseClient
+    .from('app_settings').select('sister_chat_reading').single();
+  if (error) throw error;
+  return data.sister_chat_reading;
+};
+
 const _setChatNotice = (text) => {
   const el = document.getElementById('chatNotice');
   if (!el) return;
   el.textContent   = text || '';
   el.style.display = text ? 'block' : 'none';
+  chatNoticeShown  = !!text;
 };
 
 // Carrega chat entre filhas (para as próprias filhas)
@@ -320,16 +329,8 @@ const loadSisterChat = async (otherUserId) => {
     ]);
 
     if (chatTitle) chatTitle.textContent = `Chat com ${otherProfile.full_name}`;
-    _setChatNotice(SISTER_CHAT_NOTICE);
-
-    // Registra que o aviso já apareceu para ela (a hora é definida pelo banco)
-    const me = await getProfile(user.id);
-    if (!me.chat_notice_at) {
-      const { error: noticeError } = await supabaseClient.from('profiles')
-        .update({ chat_notice_at: new Date().toISOString() }).eq('id', user.id);
-      if (noticeError) throw noticeError;
-      invalidateProfile(user.id);
-    }
+    // O aviso acompanha o controle do painel do pai
+    _setChatNotice(await getSisterChatReading() ? SISTER_CHAT_NOTICE : '');
 
     chatMessages.innerHTML = '<div class="loading">Carregando...</div>';
 
@@ -391,7 +392,8 @@ document.getElementById('chatForm')?.addEventListener('submit', async (e) => {
         from_user_id:    user.id,
         to_user_id:      chatWithUserId,
         content,
-        conversation_id: chatConversationId
+        conversation_id: chatConversationId,
+        notice_shown:    chatNoticeShown
       });
       if (error) throw error;
       chatInput.value = '';
@@ -423,6 +425,16 @@ const subscribeToChatMessages = (userId) => {
 
   chatSubscription = supabaseClient
     .channel(`chat-${userId}`)
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'app_settings' },
+      (payload) => {
+        // Conversa entre irmãs aberta: o aviso entra ou sai na hora
+        if (chatConversationId && !chatIsPaiObserver) {
+          _setChatNotice(payload.new.sister_chat_reading ? SISTER_CHAT_NOTICE : '');
+        }
+      }
+    )
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'messages', filter: `to_user_id=eq.${userId}` },
