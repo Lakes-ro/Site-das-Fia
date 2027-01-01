@@ -19,9 +19,27 @@ const _currentColors = () => {
 let currentFont = 'Inter';
 
 let _themeUserId = null;
+let _savedTheme  = null; // cores personalizadas gravadas no perfil
+
+// Um fundo claro pede o modo claro; um fundo escuro, o modo escuro
+const _schemeOf = (bg) => {
+  const c = hexToRgb(bg);
+  return c && (c.r * 299 + c.g * 587 + c.b * 114) / 1000 >= 128 ? 'light' : 'dark';
+};
+
+// Aplica o tema gravado sem contrariar o modo claro/escuro escolhido:
+// se o fundo personalizado é do outro modo, valem só a cor principal e a fonte
+const applySavedTheme = () => {
+  if (!_savedTheme) return;
+  let chosen = null;
+  try { chosen = localStorage.getItem('colorScheme'); } catch (_) {}
+  applyTheme(_savedTheme);
+  if (chosen && chosen !== _schemeOf(_savedTheme.bg_color)) _applyColorScheme(chosen);
+};
 
 const applyTheme = (theme) => {
   const root = document.documentElement;
+  _applyColorScheme(_schemeOf(theme.bg_color));
   root.style.setProperty('--primary-color', theme.primary_color);
   root.style.setProperty('--bg-color',      theme.bg_color);
   root.style.setProperty('--text-color',    theme.text_color);
@@ -57,7 +75,8 @@ const loadUserTheme = async (userId) => {
   try {
     _themeUserId = userId;
     const profile = await getProfile(userId);
-    if (!_isDefaultTheme(profile?.theme_settings)) applyTheme(profile.theme_settings);
+    _savedTheme = _isDefaultTheme(profile?.theme_settings) ? null : profile.theme_settings;
+    applySavedTheme();
   } catch (error) {
     console.error('Erro ao carregar tema:', error);
   }
@@ -72,7 +91,11 @@ const saveTheme = async (theme) => {
   if (error) throw error;
   // Invalida cache para que getProfile retorne tema atualizado
   if (typeof invalidateProfile === 'function') invalidateProfile(_themeUserId);
-  if (!_isDefaultTheme(theme)) applyTheme(theme);
+  _savedTheme = _isDefaultTheme(theme) ? null : theme;
+  if (_savedTheme) {
+    _saveColorScheme(_schemeOf(theme.bg_color));
+    applyTheme(theme);
+  }
 };
 
 // ---- UI do Modal ----

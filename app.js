@@ -1,4 +1,3 @@
-```javascript
 // ============================================
 // ORQUESTRADOR PRINCIPAL
 // ============================================
@@ -118,18 +117,18 @@ const _initThemeToggle = () => {
   const btn = document.getElementById('navThemeToggle');
   if (!btn) return;
 
-  const render = (scheme) => {
-    _applyColorScheme(scheme);
-    btn.innerHTML = `<span class="icon">${icon(scheme === 'dark' ? 'sun' : 'moon')}</span>
-      <span>${scheme === 'dark' ? 'Modo claro' : 'Modo escuro'}</span>`;
-  };
-  render(getColorScheme());
+  _applyColorScheme(getColorScheme());
 
   btn.addEventListener('click', () => {
-    const next = getColorScheme() === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('colorScheme', next); } catch (_) {}
-    render(next);
+    const next = document.documentElement.getAttribute('data-scheme') === 'dark' ? 'light' : 'dark';
+    _saveColorScheme(next);
+    _applyColorScheme(next);
+    applySavedTheme(); // mantém a cor e a fonte que a pessoa escolheu
   });
+};
+
+const _saveColorScheme = (scheme) => {
+  try { localStorage.setItem('colorScheme', scheme); } catch (_) {}
 };
 
 // Escolha salva; sem escolha, segue o aparelho
@@ -165,6 +164,11 @@ const _applyColorScheme = (scheme) => {
   });
 
   root.setAttribute('data-scheme', scheme);
+
+  // O botão sempre mostra o modo contrário ao que está na tela
+  const btn = document.getElementById('navThemeToggle');
+  if (btn) btn.innerHTML = `<span class="icon">${icon(scheme === 'dark' ? 'sun' : 'moon')}</span>
+    <span>${scheme === 'dark' ? 'Modo claro' : 'Modo escuro'}</span>`;
 };
 
 // ============================================
