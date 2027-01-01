@@ -2,20 +2,15 @@
 // SISTEMA DE CHAT COMPLETO
 //
 // Modelos de conversa:
-//   filha ↔ pai    — direto, como antes
-//   filha ↔ filha  — via tabela conversations
-//   pai (observador) — lê as conversas entre filhas
-//
-// O pai liga ou desliga essa leitura no painel dele
-// (app_settings). Ligada, o aviso aparece no chat delas;
-// o banco só libera mensagens escritas com o aviso na tela.
+//   filha ↔ pai       — direto
+//   filha ↔ filha     — via tabela conversations
+//   pai (observador)  — lê as conversas entre filhas
 // ============================================
 
 let chatWithUserId     = null;  // ID do outro participante visível
 let chatConversationId = null;  // ID da conversa atual (filha↔filha)
 let chatIsPaiObserver  = false; // pai lendo conversa entre filhas
 let chatSubscription   = null;
-let chatNoticeShown    = false; // o aviso de leitura está na tela?
 
 // ============================================
 // RENDERIZAÇÃO
@@ -23,13 +18,11 @@ let chatNoticeShown    = false; // o aviso de leitura está na tela?
 
 const createMessageBubble = (message, currentUserId) => {
   const isPaiObserving = chatIsPaiObserver;
-  // No modo observador, o pai nunca enviou nada — tudo é "received"
   const isSent   = !isPaiObserving && message.from_user_id === currentUserId;
   const profile  = message.from_profile;
   const time     = new Date(message.created_at).toLocaleTimeString('pt-BR', {
     hour: '2-digit', minute: '2-digit'
   });
-  // No modo observador, mostra o nome do remetente em cada bolha
   const nameLabel = isPaiObserving
     ? `<div class="message-sender">${sanitize(profile?.full_name || 'Anônimo')}</div>`
     : '';
@@ -51,27 +44,24 @@ const renderContactList = async (daughters, currentUserId) => {
   const contactList = document.getElementById('chatContactList');
   if (!contactList) return;
 
-  // Não lidas nas conversas diretas com o pai
   const { data: unreadData } = await supabaseClient
     .from('messages')
     .select('from_user_id')
     .eq('to_user_id', currentUserId)
     .eq('is_read', false)
-    .is('conversation_id', null); // só mensagens diretas pai↔filha
+    .is('conversation_id', null);
 
   const unreadMap = {};
   (unreadData || []).forEach(m => {
     unreadMap[m.from_user_id] = (unreadMap[m.from_user_id] || 0) + 1;
   });
 
-  // Conversas entre filhas
   const { data: convs } = await supabaseClient
     .from('conversations')
     .select('id, participant_a, participant_b, profiles_a:participant_a(full_name), profiles_b:participant_b(full_name)');
 
   let html = '';
 
-  // Seção: conversas diretas com o pai
   html += `<div class="contact-section-label">Chat com as filhas</div>`;
   html += daughters.map(contact => {
     const unread   = unreadMap[contact.id] || 0;
@@ -89,7 +79,6 @@ const renderContactList = async (daughters, currentUserId) => {
       </div>`;
   }).join('');
 
-  // Seção: conversas entre filhas (modo observador)
   if (convs?.length) {
     html += `<div class="contact-section-label" style="margin-top:1rem;">Entre elas</div>`;
     html += convs.map(conv => {
@@ -121,7 +110,6 @@ const renderContactList = async (daughters, currentUserId) => {
 // SELEÇÃO DE CONTATO
 // ============================================
 
-// Pai seleciona uma filha (chat direto)
 window.selectContact = async (userId) => {
   try {
     const user    = await getUser();
@@ -142,7 +130,6 @@ window.selectContact = async (userId) => {
   }
 };
 
-// Pai seleciona uma conversa entre filhas (modo observador)
 window.selectConversation = async (convId, label) => {
   try {
     const user    = await getUser();
@@ -165,7 +152,6 @@ window.selectConversation = async (convId, label) => {
   }
 };
 
-// Carrega mensagens de uma conversa entre filhas (pai observa)
 const _loadConversationMessages = async (convId, label) => {
   const chatMessages = document.getElementById('chatMessages');
   const chatTitle    = document.getElementById('chatTitle');
@@ -173,7 +159,7 @@ const _loadConversationMessages = async (convId, label) => {
   if (!chatMessages) return;
 
   if (chatTitle) chatTitle.textContent = label;
-  if (chatForm)  chatForm.style.display = 'none'; // pai não escreve aqui
+  if (chatForm)  chatForm.style.display = 'none';
   chatMessages.innerHTML = '<div class="loading">Carregando conversa...</div>';
 
   const { data: messages, error } = await supabaseClient
@@ -213,7 +199,6 @@ const loadChat = async (otherUserId) => {
   chatWithUserId     = otherUserId;
   chatIsPaiObserver  = false;
   chatConversationId = null;
-  _setChatNotice('');
 
   if (chatForm) chatForm.style.display = 'flex';
 
@@ -233,7 +218,7 @@ const loadChat = async (otherUserId) => {
         `and(from_user_id.eq.${user.id},to_user_id.eq.${otherUserId}),` +
         `and(from_user_id.eq.${otherUserId},to_user_id.eq.${user.id})`
       )
-      .is('conversation_id', null) // apenas mensagens diretas
+      .is('conversation_id', null)
       .order('created_at', { ascending: true });
 
     if (error) throw error;
@@ -268,9 +253,7 @@ const loadChat = async (otherUserId) => {
 // CHAT ENTRE FILHAS
 // ============================================
 
-// Garante que existe uma conversa entre duas filhas, retorna o id
 const _getOrCreateConversation = async (userIdA, userIdB) => {
-  // Tenta buscar existente
   const { data: existing } = await supabaseClient
     .from('conversations')
     .select('id')
@@ -282,7 +265,6 @@ const _getOrCreateConversation = async (userIdA, userIdB) => {
 
   if (existing) return existing.id;
 
-  // Cria nova
   const { data: created, error } = await supabaseClient
     .from('conversations')
     .insert({ participant_a: userIdA, participant_b: userIdB })
@@ -293,24 +275,6 @@ const _getOrCreateConversation = async (userIdA, userIdB) => {
   return created.id;
 };
 
-const SISTER_CHAT_NOTICE = 'O pai também pode ler as conversas entre irmãs.';
-
-const getSisterChatReading = async () => {
-  const { data, error } = await supabaseClient
-    .from('app_settings').select('sister_chat_reading').single();
-  if (error) throw error;
-  return data.sister_chat_reading;
-};
-
-const _setChatNotice = (text) => {
-  const el = document.getElementById('chatNotice');
-  if (!el) return;
-  el.textContent   = text || '';
-  el.style.display = text ? 'block' : 'none';
-  chatNoticeShown  = !!text;
-};
-
-// Carrega chat entre filhas (para as próprias filhas)
 const loadSisterChat = async (otherUserId) => {
   const chatMessages = document.getElementById('chatMessages');
   const chatTitle    = document.getElementById('chatTitle');
@@ -329,12 +293,8 @@ const loadSisterChat = async (otherUserId) => {
     ]);
 
     if (chatTitle) chatTitle.textContent = `Chat com ${otherProfile.full_name}`;
-    // O aviso acompanha o controle do painel do pai
-    _setChatNotice(await getSisterChatReading() ? SISTER_CHAT_NOTICE : '');
-
     chatMessages.innerHTML = '<div class="loading">Carregando...</div>';
 
-    // Garante conversa criada
     chatConversationId = await _getOrCreateConversation(user.id, otherUserId);
 
     const { data: messages, error } = await supabaseClient
@@ -355,7 +315,6 @@ const loadSisterChat = async (otherUserId) => {
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
-    // Marca como lidas as mensagens recebidas nesta conversa
     await supabaseClient
       .from('messages')
       .update({ is_read: true })
@@ -387,19 +346,16 @@ document.getElementById('chatForm')?.addEventListener('submit', async (e) => {
     const user = await getUser();
 
     if (chatConversationId) {
-      // Mensagem em conversa entre filhas
       const { error } = await supabaseClient.from('messages').insert({
         from_user_id:    user.id,
         to_user_id:      chatWithUserId,
         content,
-        conversation_id: chatConversationId,
-        notice_shown:    chatNoticeShown
+        conversation_id: chatConversationId
       });
       if (error) throw error;
       chatInput.value = '';
       await loadSisterChat(chatWithUserId);
     } else {
-      // Mensagem direta (filha ↔ pai)
       const { error } = await supabaseClient.from('messages').insert({
         from_user_id: user.id,
         to_user_id:   chatWithUserId,
@@ -427,21 +383,10 @@ const subscribeToChatMessages = (userId) => {
     .channel(`chat-${userId}`)
     .on(
       'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'app_settings' },
-      (payload) => {
-        // Conversa entre irmãs aberta: o aviso entra ou sai na hora
-        if (chatConversationId && !chatIsPaiObserver) {
-          _setChatNotice(payload.new.sister_chat_reading ? SISTER_CHAT_NOTICE : '');
-        }
-      }
-    )
-    .on(
-      'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'messages', filter: `to_user_id=eq.${userId}` },
       async (payload) => {
         const msg = payload.new;
 
-        // Mensagem direta para este usuário
         if (msg.to_user_id === userId && !msg.conversation_id) {
           if (chatWithUserId === msg.from_user_id && !chatIsPaiObserver) {
             loadChat(chatWithUserId);
@@ -452,11 +397,9 @@ const subscribeToChatMessages = (userId) => {
           return;
         }
 
-        // Mensagem em conversa entre filhas — atualiza se estiver aberta
         if (msg.conversation_id) {
           if (chatConversationId === msg.conversation_id) {
             if (chatIsPaiObserver) {
-              // Pai recarrega a conversa observada
               const chatTitle = document.getElementById('chatTitle');
               await _loadConversationMessages(msg.conversation_id, chatTitle?.textContent || '');
             } else if (msg.to_user_id === userId || msg.from_user_id === userId) {
@@ -495,7 +438,6 @@ const updateUnreadCount = async () => {
 
     if (error) throw error;
 
-    // Há um contador no menu lateral e outro na barra do celular
     document.querySelectorAll('.unread-badge').forEach(badge => {
       badge.textContent   = count;
       badge.style.display = count > 0 ? 'block' : 'none';
@@ -536,14 +478,12 @@ const loadChatSelector = async () => {
       loadChat(daughters[0].id);
 
     } else {
-      // Filha: vê o pai + outras filhas
       const [{ data: pai }, { data: sisters }] = await Promise.all([
         supabaseClient.from('profiles').select('*').eq('role', 'pai').limit(1).single(),
         supabaseClient.from('profiles').select('*').eq('role', 'filha')
           .neq('id', user.id).order('full_name')
       ]);
 
-      // Monta lista de contatos da filha
       const contactList = document.getElementById('chatContactList');
       const contactsPanel = document.getElementById('chatContactsPanel');
       const allContacts = [];
@@ -551,7 +491,6 @@ const loadChatSelector = async () => {
       if (pai) allContacts.push({ ...pai, _isPai: true });
       if (sisters?.length) allContacts.push(...sisters);
 
-      // Se há mais de um contato, mostra painel lateral para a filha também
       if (allContacts.length > 1 && contactsPanel) {
         contactsPanel.style.display = 'flex';
 
@@ -585,7 +524,6 @@ const loadChatSelector = async () => {
         if (chatForm) chatForm.style.display = 'none';
       }
 
-      // Abre direto o chat com o pai inicialmente
       if (pai) loadChat(pai.id);
     }
 
@@ -594,7 +532,6 @@ const loadChatSelector = async () => {
   }
 };
 
-// Filha seleciona um contato (pai ou irmã)
 window.selectFilhaContact = (userId, tipo) => {
   document.querySelectorAll('.chat-contact').forEach(el => {
     el.classList.toggle('active', el.dataset.userId === userId);
