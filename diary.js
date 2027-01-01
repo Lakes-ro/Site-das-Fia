@@ -418,7 +418,7 @@ document.getElementById('entryForm')?.addEventListener('submit', async (e) => {
     loadMyEntries();
     if (typeof loadFeed === 'function') loadFeed();
   } catch (error) {
-    alert('Erro ao salvar: ' + error.message);
+    alert(friendlyError(error));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; }
   }

@@ -366,7 +366,7 @@ document.getElementById('chatForm')?.addEventListener('submit', async (e) => {
       await loadChat(chatWithUserId);
     }
   } catch (error) {
-    alert('Erro ao enviar: ' + error.message);
+    alert(friendlyError(error));
   } finally {
     if (btn) btn.disabled = false;
   }

@@ -130,7 +130,7 @@ document.getElementById('storyInput')?.addEventListener('change', async (e) => {
     await loadStories();
   } catch (error) {
     if (url) removeMedia(url);
-    alert('Erro ao publicar story: ' + error.message);
+    alert(friendlyError(error));
   } finally {
     bar?.classList.remove('busy');
   }
@@ -372,6 +372,37 @@ const updateNotificationBadge = async () => {
   badge.style.display = count > 0 ? 'flex' : 'none';
 };
 
+// "está chegando" conta os dias a partir de hoje, não de quando o aviso foi criado
+const _birthdayText = (n) => {
+  const [y, m, d] = n.birthday_date.split('-').map(Number);
+  const now  = new Date();
+  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  const date = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+  const name = `<strong>${sanitize(n.birthday?.name || '')}</strong>`;
+  if (days === 0) return `Hoje é o aniversário de ${name}!`;
+  if (days === 1) return `O aniversário de ${name} é amanhã (${date})`;
+  if (days > 1)   return `O aniversário de ${name} está chegando: faltam ${days} dias (${date})`;
+  return `O aniversário de ${name} foi em ${date}`;
+};
+
+const _notificationHtml = (n) => {
+  const cls = `notif-item ${n.is_read ? '' : 'unread'}`;
+  if (n.birthday_date) return `
+      <button class="${cls}" onclick="closeNotifications(); switchView('birthdays')">
+        <div class="entry-avatar">${icon('cake')}</div>
+        <span>${_birthdayText(n)}<small>${_timeAgo(n.created_at)}</small></span>
+      </button>`;
+  return `
+      <button class="${cls}" onclick="openPost('${n.entry_id}')">
+        ${avatarHtml(n.actor, 'entry-avatar')}
+        <span><strong>${sanitize(n.actor?.full_name || 'Alguém')}</strong>
+          ${n.reaction ? `reagiu ${sanitize(n.reaction.emoji)} à sua publicação`
+            : n.comment ? `comentou: “${sanitize((n.comment.content || '').slice(0, 80))}”`
+            : 'publicou no feed'}
+          <small>${_timeAgo(n.created_at)}</small></span>
+      </button>`;
+};
+
 const openNotifications = async () => {
   const panel = document.getElementById('notificationsPanel');
   const list  = document.getElementById('notificationsList');
@@ -381,19 +412,12 @@ const openNotifications = async () => {
   try {
     const user = await getUser();
     const { data, error } = await supabaseClient.from('notifications')
-      .select('id, entry_id, is_read, created_at, actor:actor_id(full_name, username, avatar_url), reaction:reaction_id(emoji), comment:comment_id(content)')
+      .select('id, entry_id, is_read, created_at, birthday_date, birthday:birthday_id(name), actor:actor_id(full_name, username, avatar_url), reaction:reaction_id(emoji), comment:comment_id(content)')
       .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
     if (error) throw error;
 
-    list.innerHTML = data?.length ? data.map(n => `
-      <button class="notif-item ${n.is_read ? '' : 'unread'}" onclick="openPost('${n.entry_id}')">
-        ${avatarHtml(n.actor, 'entry-avatar')}
-        <span><strong>${sanitize(n.actor?.full_name || 'Alguém')}</strong>
-          ${n.reaction ? `reagiu ${sanitize(n.reaction.emoji)} à sua publicação`
-                       : `comentou: “${sanitize((n.comment?.content || '').slice(0, 80))}”`}
-          <small>${_timeAgo(n.created_at)}</small></span>
-      </button>`).join('')
-      : '<div class="empty-state"><p>Nenhuma curtida ou comentário ainda.</p></div>';
+    list.innerHTML = data?.length ? data.map(_notificationHtml).join('')
+      : '<div class="empty-state"><p>Nenhuma notificação ainda.</p></div>';
 
     if (data?.some(n => !n.is_read)) {
       await supabaseClient.from('notifications').update({ is_read: true })

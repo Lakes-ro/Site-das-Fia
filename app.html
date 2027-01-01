@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="social.css">
   <link rel="stylesheet" href="visual.css">
   <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Cápsula">
   <meta name="theme-color" content="#FFFFFF">
 </head>
 <body>
@@ -18,14 +21,14 @@
       <span class="brand-text"><strong>Cápsula do Tempo</strong><span id="navUsername">Carregando...</span></span>
     </div>
     <div class="nav-actions">
-      <button id="navNotifications" class="icon-btn" title="Curtidas e comentários">
+      <button id="navNotifications" class="icon-btn" title="Notificações" aria-label="Notificações">
         <span class="notification-badge" style="display:none;">0</span><i data-icon="bell"></i>
       </button>
     </div>
   </nav>
 
   <div id="notificationsPanel">
-    <h2>Curtidas e comentários</h2>
+    <h2>Notificações</h2>
     <div id="notificationsList"></div>
   </div>
 
@@ -61,6 +64,7 @@
         </div>
         <div class="menu-tools">
           <button id="navThemeToggle" class="menu-item"></button>
+          <button id="navPush" class="menu-item"><span class="icon"><i data-icon="bell"></i></span><span>Avisos no celular</span></button>
           <button id="navSettings" class="menu-item"><span class="icon"><i data-icon="settings"></i></span><span>Personalizar</span></button>
           <button id="navLogout" class="menu-item"><span class="icon"><i data-icon="log-out"></i></span><span>Sair</span></button>
         </div>
@@ -92,6 +96,13 @@
         <header class="view-header">
           <h1>6º Espaço</h1>
         </header>
+        <div id="pushCard" class="push-card" hidden>
+          <p><strong>Receba avisos no celular</strong>Saiba na hora quando chegar mensagem ou publicação.</p>
+          <div>
+            <button id="btnPushCard" class="btn-primary">Ativar</button>
+            <button id="btnPushCardHide" class="btn-secondary">Agora não</button>
+          </div>
+        </div>
         <div id="storiesBar" class="stories-bar"></div>
         <input type="file" id="storyInput" accept="image/*,video/*" hidden>
         <button id="btnShareEntry" class="composer" type="button">
@@ -154,6 +165,28 @@
         </header>
         <div class="admin-content">
           <div class="admin-section">
+            <h2>Controle de acesso</h2>
+            <label class="switch-row">
+              <input type="checkbox" data-setting="signups_open" role="switch" disabled>
+              <span><strong>Aceitar novas contas</strong><small></small></span>
+            </label>
+          </div>
+          <div class="admin-section">
+            <h2>O que está liberado</h2>
+            <label class="switch-row">
+              <input type="checkbox" data-setting="posts_open" role="switch" disabled>
+              <span><strong>Publicações e stories</strong><small></small></span>
+            </label>
+            <label class="switch-row">
+              <input type="checkbox" data-setting="comments_open" role="switch" disabled>
+              <span><strong>Comentários e reações</strong><small></small></span>
+            </label>
+            <label class="switch-row">
+              <input type="checkbox" data-setting="sister_chat_open" role="switch" disabled>
+              <span><strong>Conversas entre irmãs</strong><small></small></span>
+            </label>
+          </div>
+          <div class="admin-section">
             <h2>Membros</h2>
             <div id="familyMembersList"></div>
           </div>
@@ -207,6 +240,24 @@
     </div>
   </div>
 
+  <!-- Modal: Avisos no celular -->
+  <div id="pushModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Avisos no celular</h2>
+        <button class="modal-close" aria-label="Fechar"><i data-icon="x"></i></button>
+      </div>
+      <div class="push-body">
+        <p>Receba um aviso quando chegar mensagem, publicação, comentário ou reação, mesmo com o site fechado.</p>
+        <p id="pushStatus" class="push-status" role="status"></p>
+        <button id="btnPushOn" class="btn-primary" hidden>Ativar avisos</button>
+        <button id="btnPushTest" class="btn-primary" hidden>Enviar um teste</button>
+        <button id="btnPushOff" class="btn-secondary" hidden>Desativar neste aparelho</button>
+        <a class="btn-secondary" href="tutorial.html">Ver o passo a passo</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Personalizar Tema -->
   <div id="themeModal" class="modal">
     <div class="modal-content">
@@ -254,6 +305,7 @@
   <script src="diary.js"></script>
   <script src="feed.js"></script>
   <script src="chat.js"></script>
+  <script src="push.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

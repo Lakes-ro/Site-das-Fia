@@ -61,6 +61,16 @@ const initApp = async () => {
     if (error || !user) { window.location.href = 'index.html'; return; }
 
     currentUser    = user;
+
+    // Conta bloqueada no painel do pai: sai e volta para o login com o aviso
+    const { data: block } = await supabaseClient.from('blocked_accounts')
+      .select('user_id').eq('user_id', user.id).maybeSingle();
+    if (block) {
+      await supabaseClient.auth.signOut({ scope: 'local' });
+      window.location.href = 'index.html#bloqueada';
+      return;
+    }
+
     currentProfile = await getProfile(user.id);
     if (!currentProfile) throw new Error('Perfil não encontrado.');
 
@@ -78,6 +88,8 @@ const initApp = async () => {
     subscribeToChatMessages(user.id);
     await updateUnreadCount();
     await initSocial(user.id);
+    openFromHash(location.hash.slice(1)); // aberto pelo toque em um aviso
+    initPush(user.id);
 
     console.log(`✅ App | ${currentProfile.username} | ${currentProfile.role}`);
   } catch (error) {
@@ -440,12 +452,80 @@ window.deleteCapsule = async (id) => {
 // PAINEL ADMIN (acesso secreto — título neutro)
 // ============================================
 
+// Chaves do painel. Cada uma é uma coluna de app_settings, e a trava vale no banco.
+const SETTING_HELP = {
+  signups_open:     ['Aberto: qualquer pessoa com o endereço do site pode criar conta.',
+                     'Fechado: ninguém cria conta nova. Quem já tem conta continua entrando.'],
+  posts_open:       ['Ligado: elas publicam no feed e nos stories.',
+                     'Pausado: só você publica. O diário delas continua funcionando.'],
+  comments_open:    ['Ligado: elas comentam e reagem às publicações.',
+                     'Pausado: só você comenta e reage. O que já existe continua visível.'],
+  sister_chat_open: ['Ligado: elas trocam mensagens entre si.',
+                     'Pausado: elas não enviam mensagens entre si. O chat com você continua.']
+};
+
+const _renderSetting = (input, on) => {
+  input.checked  = on;
+  input.disabled = false;
+  input.parentElement.querySelector('small').textContent = SETTING_HELP[input.dataset.setting][on ? 0 : 1];
+};
+
+const _loadSettings = async () => {
+  const inputs = document.querySelectorAll('[data-setting]');
+  const { data, error } = await supabaseClient.from('app_settings')
+    .select(Object.keys(SETTING_HELP).join(',')).single();
+  inputs.forEach(input => {
+    if (error) input.parentElement.querySelector('small').textContent = 'Erro ao carregar: ' + error.message;
+    else _renderSetting(input, data[input.dataset.setting]);
+  });
+};
+
+document.querySelectorAll('[data-setting]').forEach(input => input.addEventListener('change', async () => {
+  const key = input.dataset.setting;
+  const on  = input.checked;
+  input.disabled = true;
+  // .select() confirma que o banco gravou mesmo
+  const { data, error } = await supabaseClient.from('app_settings')
+    .update({ [key]: on }).eq('id', true).select(key).single();
+  if (error) alert('Erro ao salvar: ' + error.message);
+  _renderSetting(input, error ? !on : data[key]);
+}));
+
+window.toggleBlock = async (userId, block) => {
+  if (block && !confirm('Bloquear esta conta? Ela perde o acesso na hora. Nada é apagado, e você pode desbloquear quando quiser.')) return;
+  const table = supabaseClient.from('blocked_accounts');
+  const { error } = block ? await table.insert({ user_id: userId }) : await table.delete().eq('user_id', userId);
+  if (error) alert('Erro ao salvar: ' + error.message);
+  loadAdminPanel();
+};
+
+let _adminEntries = [];
+window.adminDeleteEntry = async (entryId) => {
+  if (!confirm('Excluir esta entrada permanentemente? Não dá para desfazer.')) return;
+  const { error } = await supabaseClient.from('entries').delete().eq('id', entryId);
+  if (error) { alert('Erro ao excluir: ' + error.message); return; }
+  const urls = _adminEntries.find(e => e.id === entryId)?.media_urls || [];
+  await Promise.all(urls.map(removeMedia));
+  loadAdminPanel();
+};
+
+const _memberStatus = (account, blocked) => {
+  if (blocked) return 'Bloqueada';
+  if (!account) return '';
+  if (!account.confirmada) return 'Ainda não confirmou o e-mail';
+  return account.ultimo_login
+    ? 'Último login: ' + new Date(account.ultimo_login).toLocaleDateString('pt-BR')
+    : 'Nunca entrou';
+};
+
 const loadAdminPanel = async () => {
   if (currentProfile?.role !== 'pai') return;
 
   const familyMembersList = document.getElementById('familyMembersList');
   const allEntriesList    = document.getElementById('allEntriesList');
   if (!familyMembersList || !allEntriesList) return;
+
+  _loadSettings();
 
   familyMembersList.innerHTML = '<div class="loading">Carregando...</div>';
   allEntriesList.innerHTML    = '<div class="loading">Carregando...</div>';
@@ -459,6 +539,13 @@ const loadAdminPanel = async () => {
 
     if (membersError) throw membersError;
 
+    const [{ data: accounts, error: accountsError }, { data: blockedRows, error: blockedError }] = await Promise.all([
+      supabaseClient.rpc('painel_contas'),
+      supabaseClient.from('blocked_accounts').select('user_id')
+    ]);
+    if (accountsError || blockedError) throw accountsError || blockedError;
+    const blockedIds = new Set(blockedRows.map(b => b.user_id));
+
     const totalFilhas = members.filter(m => m.role === 'filha').length;
 
     familyMembersList.innerHTML = `
@@ -466,14 +553,17 @@ const loadAdminPanel = async () => {
         ${members.length} membro(s) — ${totalFilhas} filha(s)
       </p>
       ${members.map(m => {
+        const blocked = blockedIds.has(m.id);
         return `
           <div class="family-member">
             ${avatarHtml(m, 'member-avatar')}
             <div class="member-info">
               <div class="member-name">${sanitize(m.full_name || '—')}</div>
               <div class="member-username">@${sanitize(m.username || '—')}</div>
+              <div class="member-status ${blocked ? 'blocked' : ''}">${_memberStatus(accounts.find(a => a.id === m.id), blocked)}</div>
             </div>
-            <span class="member-role">${m.role === 'pai' ? 'Pai' : 'Filha'}</span>
+            ${m.role === 'pai' ? '<span class="member-role">Pai</span>'
+              : `<button class="btn-secondary member-action" onclick="toggleBlock('${m.id}', ${!blocked})">${blocked ? 'Desbloquear' : 'Bloquear'}</button>`}
           </div>`;
       }).join('')}`;
 
@@ -484,8 +574,17 @@ const loadAdminPanel = async () => {
 
     if (entriesError) throw entriesError;
 
+    _adminEntries = entries || [];
     allEntriesList.innerHTML = entries?.length
-      ? entries.map(e => createEntryCard(e, false)).join('')
+      ? entries.map(e => `
+          <div class="admin-entry">
+            <div class="admin-entry-head">
+              <strong>${sanitize(e.profiles?.full_name || '—')}</strong>
+              <span>${new Date(e.created_at).toLocaleDateString('pt-BR')}</span>
+              <button class="btn-secondary member-action" onclick="adminDeleteEntry('${e.id}')">Excluir</button>
+            </div>
+            ${createEntryCard(e, false)}
+          </div>`).join('')
       : '<div class="empty-state"><p>Nenhuma entrada ainda.</p></div>';
 
   } catch (error) {
@@ -500,7 +599,10 @@ const loadAdminPanel = async () => {
 
 document.getElementById('navLogout')?.addEventListener('click', async () => {
   if (!confirm('Deseja realmente sair?')) return;
-  try { await supabaseClient.auth.signOut(); } finally {
+  try {
+    await disablePush().catch(() => {});
+    await supabaseClient.auth.signOut();
+  } finally {
     window.location.href = 'index.html';
   }
 });

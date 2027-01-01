@@ -24,6 +24,19 @@ const setLoading = (form, isLoading) => {
   btn.textContent = isLoading ? 'Aguarde...' : (form.id === 'loginForm' ? 'Entrar' : 'Criar Conta');
 };
 
+// ---- Cadastro aberto ou fechado (controle no painel do pai) ----
+
+const SIGNUP_CLOSED = 'Novas contas estão fechadas. Fale com o pai para liberar.';
+
+const isSignupOpen = async () => {
+  const { data, error } = await supabaseClient.from('app_settings').select('signups_open').single();
+  return error ? true : data.signups_open; // se a consulta falhar, quem decide é o banco
+};
+
+isSignupOpen().then((open) => {
+  if (!open && showSignupLink) showSignupLink.parentElement.textContent = SIGNUP_CLOSED;
+}).catch(() => {});
+
 // ---- Toggle ----
 
 showSignupLink?.addEventListener('click', (e) => {
@@ -89,6 +102,7 @@ signupForm?.addEventListener('submit', async (e) => {
 
   setLoading(signupForm, true);
   try {
+    if (!await isSignupOpen()) throw new Error(SIGNUP_CLOSED);
     const { data, error } = await supabaseClient.auth.signUp({
       email, password,
       options: {
@@ -128,6 +142,8 @@ signupForm?.addEventListener('submit', async (e) => {
     setLoading(signupForm, false);
   }
 });
+
+if (location.hash === '#bloqueada') showMessage('Sua conta está bloqueada. Fale com o pai.', 'error');
 
 // ---- Guard ----
 

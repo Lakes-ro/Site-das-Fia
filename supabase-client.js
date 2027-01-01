@@ -116,6 +116,14 @@ const avatarHtml = (profile, className) => {
 };
 
 // ============================================
+// ERROS — o banco recusa o que o pai pausou no painel
+// ============================================
+
+const friendlyError = (error) => error?.code === '42501'
+  ? 'O pai pausou este recurso por enquanto.'
+  : 'Erro: ' + error.message;
+
+// ============================================
 // EXPORTAR PARA USO GLOBAL
 // ============================================
 
@@ -128,3 +136,4 @@ window.invalidateProfile = invalidateProfile;
 window.uploadMedia       = uploadMedia;
 window.removeMedia       = removeMedia;
 window.avatarHtml        = avatarHtml;
+window.friendlyError     = friendlyError;

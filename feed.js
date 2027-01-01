@@ -239,13 +239,15 @@ window.toggleReaction = async (entryId, emoji) => {
         await supabaseClient.from('reactions').update({ emoji }).eq('id', existing.id);
       }
     } else {
-      await supabaseClient.from('reactions').insert({
+      const { error } = await supabaseClient.from('reactions').insert({
         entry_id: entryId, user_id: _currentUserId, emoji
       });
+      if (error) throw error;
     }
     _refreshCardReactions(entryId);
   } catch (error) {
     console.error('Erro ao reagir:', error);
+    alert(friendlyError(error));
   }
 };
 
@@ -311,6 +313,7 @@ window.submitComment = async (entryId) => {
     await _refreshCardComments(entryId);
   } catch (error) {
     console.error('Erro ao comentar:', error);
+    alert(friendlyError(error));
     if (input) input.value = savedContent;
   } finally {
     if (btn) btn.disabled = false;
